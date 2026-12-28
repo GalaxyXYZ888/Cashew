@@ -85,7 +85,6 @@ dependencies:
   gradient_borders: ^1.0.1
   visibility_detector: ^0.4.0+2
   confetti: ^0.7.0
-  image_picker: ^1.1.2
   flutter_displaymode: ^0.6.0
   home_widget: ^0.5.0
   material_symbols_icons: ^4.2768.0

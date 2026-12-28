@@ -73,7 +73,6 @@ signIn.GoogleSignInAccount? googleUser;
 Future<bool> signInGoogle(
     {BuildContext? context,
     bool? waitForCompletion,
-    bool? drivePermissionsAttachments,
     bool? silentSignIn,
     Function()? next}) async {
   // bool isConnected = false;
@@ -107,9 +106,6 @@ Future<bool> signInGoogle(
         "https://www.googleapis.com/auth/userinfo.profile",
         "https://www.googleapis.com/auth/userinfo.email",
         drive.DriveApi.driveAppdataScope,
-        ...(drivePermissionsAttachments == true
-            ? [drive.DriveApi.driveFileScope]
-            : []),
       ];
       googleSignIn = signIn.GoogleSignIn.standard(scopes: scopes);
       // googleSignIn?.currentUser?.clearAuthCache();
@@ -162,7 +158,6 @@ Future<bool> signInGoogle(
         timeout: Duration(milliseconds: 3400),
         onTap: () => signInGoogle(
           context: context,
-          drivePermissionsAttachments: drivePermissionsAttachments,
           next: next,
           silentSignIn: false,
           waitForCompletion: waitForCompletion,
