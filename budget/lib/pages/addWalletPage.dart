@@ -1072,6 +1072,9 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           : Provider.of<AllWallets>(context, listen: false)
               .indexedByPk[appStateSettings["selectedWalletPk"]];
 
+  // The global one changes when the category picker opens
+  final sheetController = bottomSheetControllerGlobal;
+
   // Shared by both sides of the transfer
   MainAndSubcategory? selectedCategory;
   bool countAsExpense = false;
@@ -1083,9 +1086,10 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
     MainAndSubcategory result = await selectCategorySequence(
       context,
       selectedCategory: selectedCategory?.main,
-      setSelectedCategory: null,
+      // The picker only closes when it has these
+      setSelectedCategory: (_) {},
       selectedSubCategory: selectedCategory?.sub,
-      setSelectedSubCategory: null,
+      setSelectedSubCategory: (_) {},
       selectedIncomeInitial: null,
     );
     if (result.main == null || mounted == false) return;
@@ -1094,6 +1098,11 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           result.main!.categoryPk == balanceCorrectionCategoryPk
               ? null
               : result;
+    });
+    // Make room for the switches, after they are expanded
+    Future.delayed(Duration(milliseconds: 400), () {
+      if (mounted)
+        sheetController.snapToExtent(0, duration: Duration(milliseconds: 400));
     });
   }
 
