@@ -519,7 +519,18 @@ Future<void> loadBackup(
         dataStore.insertAll(dataStore.length, data);
       },
       onDone: () async {
-        await overwriteDefaultDB(Uint8List.fromList(dataStore));
+        try {
+          if (await checkAndOverwriteDB(
+                  context, Uint8List.fromList(dataStore)) ==
+              false) {
+            popRoute(context);
+            return;
+          }
+        } catch (e) {
+          popRoute(context);
+          openImportRejectedPopup(context, e);
+          return;
+        }
 
         // if this is added, it doesn't restore the database properly on web
         // await database.close();

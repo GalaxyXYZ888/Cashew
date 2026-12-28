@@ -1,5 +1,7 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/struct/defaultPreferences.dart';
+import 'package:budget/struct/importedDatabase.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -10,6 +12,48 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
+
+/// The only way to replace the current database: checks the file, converts it if
+/// it comes from a newer official app, and shows what was left out before
+/// overwriting. Returns false if the user cancelled. Throws [ImportRejected].
+Future<bool> checkAndOverwriteDB(BuildContext context, Uint8List bytes) async {
+  final PreparedImport prepared = await prepareImportedDatabase(bytes,
+      defaultSettings: await getDefaultPreferences());
+  final ConversionReport? report = prepared.report;
+  if (report != null) {
+    final dynamic confirmed = await openPopup(
+      context,
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.swap_horiz_outlined
+          : Icons.swap_horiz_rounded,
+      title: "Converted Official Cashew File",
+      description: "Check what was copied and left out. "
+          "Nothing has been replaced yet.",
+      descriptionWidget: CodeBlock(text: report.toString()),
+      barrierDismissible: false,
+      onCancel: () => popRoute(context, false),
+      onCancelLabel: "cancel".tr(),
+      onSubmit: () => popRoute(context, true),
+      onSubmitLabel: "import".tr(),
+    );
+    if (confirmed != true) return false;
+  }
+  await overwriteDefaultDB(prepared.bytes);
+  return true;
+}
+
+void openImportRejectedPopup(BuildContext context, Object error) {
+  openPopup(
+    context,
+    icon: appStateSettings["outlinedIcons"]
+        ? Icons.warning_outlined
+        : Icons.warning_rounded,
+    title: "error-importing".tr(),
+    description: "$error\n\nYour current data was not changed.",
+    onSubmit: () => popRoute(context),
+    onSubmitLabel: "ok".tr(),
+  );
+}
 
 Future<String?> importDBFileFromDevice(BuildContext context) async {
   // Avoid using a file filter: PlatformException(FilePicker, Unsupported filter....
@@ -37,14 +81,10 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
     ));
   }
 
-  if (kIsWeb) {
-    Uint8List fileBytes = result.files.single.bytes!;
-    await overwriteDefaultDB(fileBytes);
-  } else {
-    File file = File(result.files.single.path ?? "");
-    Uint8List fileBytes = await file.readAsBytes();
-    await overwriteDefaultDB(fileBytes);
-  }
+  Uint8List fileBytes = kIsWeb
+      ? result.files.single.bytes!
+      : await File(result.files.single.path ?? "").readAsBytes();
+  if (await checkAndOverwriteDB(context, fileBytes) == false) return null;
   await resetLanguageToSystem(context);
   await updateSettings("databaseJustImported", true,
       pagesNeedingRefresh: [], updateGlobalState: false);
@@ -87,6 +127,7 @@ Future importDB(BuildContext context, {ignoreOverwriteWarning = false}) async {
       () async {
         return await importDBFileFromDevice(context);
       },
+      onError: (error) => openImportRejectedPopup(context, error),
       onSuccess: (result) {
         if (result != null)
           restartAppPopup(
