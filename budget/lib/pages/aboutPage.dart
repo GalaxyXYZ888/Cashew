@@ -784,15 +784,6 @@ void deleteAllDataFlow(BuildContext context) {
               Row(
                 children: [
                   Expanded(
-                    child: SyncCloudBackupButton(
-                      onTap: () async {
-                        popRoute(context);
-                        pushRoute(context, AccountsPage());
-                      },
-                    ),
-                  ),
-                  SizedBox(width: 18),
-                  Expanded(
                     child: BackupsCloudBackupButton(
                       onTap: () async {
                         popRoute(context);

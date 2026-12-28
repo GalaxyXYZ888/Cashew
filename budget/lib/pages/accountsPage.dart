@@ -264,15 +264,6 @@ class AccountsPageState extends State<AccountsPage> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: SyncCloudBackupButton(
-                                onTap: () async {
-                                  chooseBackup(context,
-                                      isManaging: true, isClientSync: true);
-                                },
-                              ),
-                            ),
-                            SizedBox(width: 18),
-                            Expanded(
                               child: BackupsCloudBackupButton(
                                 onTap: () async {
                                   await chooseBackup(context, isManaging: true);
@@ -374,28 +365,6 @@ class AccountsPageState extends State<AccountsPage> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class SyncCloudBackupButton extends StatelessWidget {
-  const SyncCloudBackupButton({super.key, required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButtonStacked(
-      text: getPlatform() == PlatformOS.isIOS
-          ? "devices".tr().capitalizeFirst
-          : "sync".tr(),
-      iconData: getPlatform() == PlatformOS.isIOS
-          ? appStateSettings["outlinedIcons"]
-              ? Icons.devices_outlined
-              : Icons.devices_rounded
-          : appStateSettings["outlinedIcons"]
-              ? Icons.cloud_sync_outlined
-              : Icons.cloud_sync_rounded,
-      onTap: onTap,
     );
   }
 }

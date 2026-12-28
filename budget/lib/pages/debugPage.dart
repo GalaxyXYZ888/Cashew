@@ -250,19 +250,6 @@ class DebugPage extends StatelessWidget {
               ? Icons.vibration_outlined
               : Icons.vibration_rounded,
         ),
-        if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid)
-          SettingsContainerSwitch(
-            onSwitched: (value) async {
-              await updateSettings("notificationScanningDebug", value,
-                  updateGlobalState: false);
-            },
-            title: "Notification Transactions",
-            description: "Still in testing, enables the settings option",
-            initialValue: appStateSettings["notificationScanningDebug"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.edit_notifications_outlined
-                : Icons.edit_notifications_rounded,
-          ),
         SettingsContainerSwitch(
           onSwitched: (value) async {
             updateSettings("colorTintCategoryIcon", value,
@@ -302,50 +289,6 @@ class DebugPage extends StatelessWidget {
               ? Icons.format_color_text_outlined
               : Icons.format_color_text_rounded,
         ),
-        DangerousDebugFlag(
-          child: SettingsContainerSwitch(
-            onSwitched: (value) async {
-              updateSettings("emailScanning", value,
-                  updateGlobalState: false, pagesNeedingRefresh: [3]);
-            },
-            title: "Enable Email Scanning",
-            description: "Not verified by Google. Still in testing.",
-            initialValue: appStateSettings["emailScanning"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.mark_email_unread_outlined
-                : Icons.mark_email_unread_rounded,
-          ),
-        ),
-        DangerousDebugFlag(
-          child: SettingsContainerSwitch(
-            onSwitched: (value) async {
-              updateSettings("emailScanningPullToRefresh", value,
-                  pagesNeedingRefresh: [], updateGlobalState: false);
-            },
-            title: "Email Scanning Pull to Refresh",
-            description: "May increase API usage",
-            initialValue:
-                appStateSettings["emailScanningPullToRefresh"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.mark_email_unread_outlined
-                : Icons.mark_email_unread_rounded,
-          ),
-        ),
-        DangerousDebugFlag(
-          child: SettingsContainerSwitch(
-            onSwitched: (value) async {
-              updateSettings("sharedBudgets", value,
-                  updateGlobalState: true, pagesNeedingRefresh: [0, 1, 2, 3]);
-            },
-            title: "Enable Shared Budgets",
-            description:
-                "In testing, share budgets and transactions with other users.",
-            initialValue: appStateSettings["sharedBudgets"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.share_outlined
-                : Icons.share_rounded,
-          ),
-        ),
         SettingsContainerSwitch(
           enableBorderRadius: true,
           onSwitched: (value) {
@@ -357,34 +300,6 @@ class DebugPage extends StatelessWidget {
           description:
               "Show login with Google dropdown if not logged in and full screen",
           icon: Icons.g_mobiledata,
-        ),
-        SettingsContainerSwitch(
-          onSwitched: (value) async {
-            updateSettings("forceAutoLogin", value, updateGlobalState: false);
-          },
-          title: "Force Auto Login",
-          description: "If sync is disabled or web app, force login popup.",
-          initialValue: appStateSettings["forceAutoLogin"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.input_outlined
-              : Icons.input_rounded,
-        ),
-        SettingsContainerSwitch(
-          enableBorderRadius: true,
-          onSwitched: (value) {
-            updateSettings("syncEveryChange", value,
-                pagesNeedingRefresh: [], updateGlobalState: false);
-          },
-          initialValue: appStateSettings["syncEveryChange"] == true,
-          title: "sync-every-change".tr(),
-          descriptionWithValue: (value) {
-            return value
-                ? "sync-every-change-description1".tr()
-                : "sync-every-change-description2".tr();
-          },
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.sync_outlined
-              : Icons.sync_rounded,
         ),
         SettingsContainerSwitch(
           title: "Emulate iOS",

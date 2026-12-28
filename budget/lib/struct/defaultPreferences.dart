@@ -17,8 +17,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
   return {
     "databaseJustImported": false,
     "backupLimit": 20,
-    "backupSync": true,
-    "syncEveryChange": kIsWeb,
+    "backupSync": false, // device sync is removed in this fork
+    "syncEveryChange": false,
     "devicesHaveBeenSynced": 1,
     "numBackups": 1,
     "theme": "system", //system, light, dark
