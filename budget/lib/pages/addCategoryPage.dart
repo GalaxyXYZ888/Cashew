@@ -337,6 +337,8 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         .withOpacity(0.7),
                     openPage: Container(),
                     transaction: Transaction(
+                      isTransfer: true,
+                      countInTotals: false,
                       transactionPk: "-1",
                       name: "",
                       amount: 100,

@@ -1036,7 +1036,7 @@ Future duplicateMultipleTransactions(
   List<TransactionsCompanion> transactionsCompanion =
       transactions.map((transaction) {
     // Handle duplicating of paired transfer entries
-    if (transaction.categoryFk == "0" &&
+    if (transaction.isTransfer &&
         transaction.pairedTransactionFk != null &&
         relatedMatchingPairs[transaction.pairedTransactionFk] != null) {
       // print("usingPaired: " +
@@ -1046,7 +1046,7 @@ Future duplicateMultipleTransactions(
             pairedTransactionFk: Value(
                 generatedMatchingPairKeys[transaction.pairedTransactionFk]),
           );
-    } else if (transaction.categoryFk == "0" &&
+    } else if (transaction.isTransfer &&
         transaction.pairedTransactionFk == null &&
         relatedMatchingPairs[transaction.transactionPk] != null) {
       // print("usingNew: " +
@@ -1076,7 +1076,7 @@ Map<String, String> findMatchingPairsPks(List<Transaction> transactions) {
   };
 
   for (Transaction transaction in transactions) {
-    if (transaction.categoryFk == "0" &&
+    if (transaction.isTransfer &&
         transaction.pairedTransactionFk != null &&
         transactionMap.containsKey(transaction.pairedTransactionFk!)) {
       Transaction pairedTransaction =

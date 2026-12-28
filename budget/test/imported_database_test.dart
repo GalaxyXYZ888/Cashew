@@ -112,11 +112,37 @@ Future<Uint8List> forkDatabase({void Function(sqlite.Database db)? change}) asyn
   return File(path).readAsBytesSync();
 }
 
+/// The fork's schema 48 only adds two columns
+void backToV47(sqlite.Database db) {
+  db.execute("ALTER TABLE transactions DROP COLUMN is_transfer");
+  db.execute("ALTER TABLE transactions DROP COLUMN count_in_totals");
+  db.userVersion = 47;
+}
+
 /// The fork's schema 47 only adds fork_info, so this is schema 46
 Future<Uint8List> upstreamV46() => forkDatabase(change: (db) {
+      backToV47(db);
       db.execute("DROP TABLE fork_info");
       db.userVersion = 46;
     });
+
+/// transaction_pk|is_transfer|count_in_totals
+List<String> transferColumns(Uint8List bytes) => read(
+    bytes,
+    (db) => db
+        .select("SELECT transaction_pk, is_transfer, count_in_totals "
+            "FROM transactions ORDER BY transaction_pk")
+        .map((row) => row.values.join("|"))
+        .toList());
+
+const List<String> expectedTransferColumns = [
+  "coffee|0|1",
+  "correction|1|0",
+  "in|1|0",
+  "old|0|1",
+  "out|1|0",
+  "salary|0|1",
+];
 
 T read<T>(Uint8List bytes, T Function(sqlite.Database db) action) {
   final String path = newPath();
@@ -167,6 +193,11 @@ void main() {
       expect(result.report!.copiedRows["categories"], 3);
       expect(result.report!.copiedRows["associated_titles"], 1);
       expect(result.report!.warnings, isEmpty);
+    });
+
+    test("marks balance corrections as transfers that don't count", () async {
+      final PreparedImport result = await prepare(upstreamV48());
+      expect(transferColumns(result.bytes), expectedTransferColumns);
     });
 
     test("gives a database this app recognizes as its own", () async {
@@ -278,8 +309,7 @@ void main() {
     });
   });
 
-  test("migrating schema 46 keeps the data and adds the fork marker", () async {
-    final Uint8List source = await upstreamV46();
+  Future<void> checkMigration(Uint8List source) async {
     final String path = newPath();
     File(path).writeAsBytesSync(source);
     final FinanceDatabase db = FinanceDatabase(NativeDatabase(File(path)));
@@ -288,12 +318,23 @@ void main() {
 
     final Uint8List migrated = File(path).readAsBytesSync();
     expect(totals(migrated), totals(source));
+    expect(transferColumns(migrated), expectedTransferColumns);
     expect((await prepare(migrated)).report, isNull);
     read(migrated, (db) {
       expect(db.userVersion, schemaVersionGlobal);
       expect(db.select("SELECT name FROM fork_info").single["name"],
           forkMarkerName);
     });
+  }
+
+  test("migrating schema 46 keeps the data and adds the fork marker",
+      () async => checkMigration(await upstreamV46()));
+
+  test("migrating a phase 1 backup (schema 47) keeps the data", () async {
+    final Uint8List source = await forkDatabase(change: backToV47);
+    // Drive restore and file import accept it as it is
+    expect((await prepare(source)).report, isNull);
+    await checkMigration(source);
   });
 
   // Runs on a copy of a real export. Prints counts and setting names only:

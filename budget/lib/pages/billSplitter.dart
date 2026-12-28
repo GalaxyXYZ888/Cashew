@@ -1542,6 +1542,8 @@ Future<bool> generateLoanTransactionsFromBillSummary(
       await database.createOrUpdateTransaction(
         insert: true,
         Transaction(
+          isTransfer: false,
+          countInTotals: true,
           transactionPk: "-1",
           name: isThePayee || associatedPersonLoan != null
               ? billName.trim()

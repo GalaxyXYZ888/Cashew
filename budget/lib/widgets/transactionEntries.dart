@@ -276,6 +276,10 @@ class _TransactionEntriesState extends State<TransactionEntries> {
             }
           }
           int currentTotalIndex = 0;
+          // Should match watchTotalNetBeforeStartDateTransactionCategoryWithDay
+          final bool isCategoryTotal = widget.budget == null &&
+              isTotalOfCategory(widget.searchFilters,
+                  categoryFks: widget.categoryFks);
 
           List<TransactionWithCategory> transactionListForDay = [];
           double totalSpentForDay = 0;
@@ -296,8 +300,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
             }
             if (currentDate == currentTransactionDate) {
               transactionListForDay.add(transactionWithCategory);
-              if (transactionWithCategory.transaction.paid) {
-                // Include balance correction when calculating the net
+              // Include balance correction when calculating the net, except for
+              // the net of a category
+              if (transactionWithCategory.transaction.paid &&
+                  (transactionWithCategory.transaction.countInTotals ||
+                      isCategoryTotal == false)) {
                 totalSpentForDayWithBalanceCorrection +=
                     transactionWithCategory.transaction.amount *
                         (amountRatioToPrimaryCurrencyGivenPk(
@@ -305,7 +312,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                             transactionWithCategory.transaction.walletFk));
               }
               if (transactionWithCategory.transaction.paid &&
-                  transactionWithCategory.transaction.categoryFk != "0") {
+                  transactionWithCategory.transaction.countInTotals) {
                 double amountForDay =
                     transactionWithCategory.transaction.amount *
                         (amountRatioToPrimaryCurrencyGivenPk(

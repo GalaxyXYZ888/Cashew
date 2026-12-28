@@ -294,7 +294,7 @@ Future markAsPaid({
   bool updatingCloselyRelated = false,
 }) async {
   String? closelyRelatedPairedTransactionFk;
-  if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
+  if (updatingCloselyRelated == false && transaction.isTransfer) {
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
@@ -328,7 +328,7 @@ Future markAsSkipped({
   bool updatingCloselyRelated = false,
 }) async {
   String? closelyRelatedPairedTransactionFk;
-  if (updatingCloselyRelated == false && transaction.categoryFk == "0") {
+  if (updatingCloselyRelated == false && transaction.isTransfer) {
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
@@ -637,7 +637,7 @@ Future<bool> markSubscriptionsAsPaid(BuildContext context,
           createdAnotherFutureTransaction: Value(true),
         );
         await database.createOrUpdateTransaction(transactionNew);
-        if (transaction.categoryFk == "0" &&
+        if (transaction.isTransfer &&
             transaction.pairedTransactionFk != null &&
             relatedMatchingPairs[transaction.pairedTransactionFk] != null) {
           // print("PAIR:" +

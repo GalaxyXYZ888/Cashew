@@ -2120,6 +2120,26 @@ class $TransactionsTable extends Transactions
               type: DriftSqlType.string, requiredDuringInsert: false)
           .withConverter<List<String>?>(
               $TransactionsTable.$converterbudgetFksExcluden);
+  static const VerificationMeta _isTransferMeta =
+      const VerificationMeta('isTransfer');
+  @override
+  late final GeneratedColumn<bool> isTransfer = GeneratedColumn<bool>(
+      'is_transfer', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_transfer" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _countInTotalsMeta =
+      const VerificationMeta('countInTotals');
+  @override
+  late final GeneratedColumn<bool> countInTotals = GeneratedColumn<bool>(
+      'count_in_totals', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("count_in_totals" IN (0, 1))'),
+      defaultValue: const Constant(true));
   @override
   List<GeneratedColumn> get $columns => [
         transactionPk,
@@ -2152,7 +2172,9 @@ class $TransactionsTable extends Transactions
         sharedReferenceBudgetPk,
         objectiveFk,
         objectiveLoanFk,
-        budgetFksExclude
+        budgetFksExclude,
+        isTransfer,
+        countInTotals
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2319,6 +2341,18 @@ class $TransactionsTable extends Transactions
               data['objective_loan_fk']!, _objectiveLoanFkMeta));
     }
     context.handle(_budgetFksExcludeMeta, const VerificationResult.success());
+    if (data.containsKey('is_transfer')) {
+      context.handle(
+          _isTransferMeta,
+          isTransfer.isAcceptableOrUnknown(
+              data['is_transfer']!, _isTransferMeta));
+    }
+    if (data.containsKey('count_in_totals')) {
+      context.handle(
+          _countInTotalsMeta,
+          countInTotals.isAcceptableOrUnknown(
+              data['count_in_totals']!, _countInTotalsMeta));
+    }
     return context;
   }
 
@@ -2400,6 +2434,10 @@ class $TransactionsTable extends Transactions
       budgetFksExclude: $TransactionsTable.$converterbudgetFksExcluden.fromSql(
           attachedDatabase.typeMapping.read(DriftSqlType.string,
               data['${effectivePrefix}budget_fks_exclude'])),
+      isTransfer: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_transfer'])!,
+      countInTotals: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}count_in_totals'])!,
     );
   }
 
@@ -2465,6 +2503,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final String? objectiveFk;
   final String? objectiveLoanFk;
   final List<String>? budgetFksExclude;
+  final bool isTransfer;
+  final bool countInTotals;
   const Transaction(
       {required this.transactionPk,
       this.pairedTransactionFk,
@@ -2496,7 +2536,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       this.sharedReferenceBudgetPk,
       this.objectiveFk,
       this.objectiveLoanFk,
-      this.budgetFksExclude});
+      this.budgetFksExclude,
+      required this.isTransfer,
+      required this.countInTotals});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -2583,6 +2625,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           .$converterbudgetFksExcluden
           .toSql(budgetFksExclude));
     }
+    map['is_transfer'] = Variable<bool>(isTransfer);
+    map['count_in_totals'] = Variable<bool>(countInTotals);
     return map;
   }
 
@@ -2662,6 +2706,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       budgetFksExclude: budgetFksExclude == null && nullToAbsent
           ? const Value.absent()
           : Value(budgetFksExclude),
+      isTransfer: Value(isTransfer),
+      countInTotals: Value(countInTotals),
     );
   }
 
@@ -2713,6 +2759,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       objectiveLoanFk: serializer.fromJson<String?>(json['objectiveLoanFk']),
       budgetFksExclude:
           serializer.fromJson<List<String>?>(json['budgetFksExclude']),
+      isTransfer: serializer.fromJson<bool>(json['isTransfer']),
+      countInTotals: serializer.fromJson<bool>(json['countInTotals']),
     );
   }
   @override
@@ -2759,6 +2807,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'objectiveFk': serializer.toJson<String?>(objectiveFk),
       'objectiveLoanFk': serializer.toJson<String?>(objectiveLoanFk),
       'budgetFksExclude': serializer.toJson<List<String>?>(budgetFksExclude),
+      'isTransfer': serializer.toJson<bool>(isTransfer),
+      'countInTotals': serializer.toJson<bool>(countInTotals),
     };
   }
 
@@ -2793,7 +2843,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           Value<String?> sharedReferenceBudgetPk = const Value.absent(),
           Value<String?> objectiveFk = const Value.absent(),
           Value<String?> objectiveLoanFk = const Value.absent(),
-          Value<List<String>?> budgetFksExclude = const Value.absent()}) =>
+          Value<List<String>?> budgetFksExclude = const Value.absent(),
+          bool? isTransfer,
+          bool? countInTotals}) =>
       Transaction(
         transactionPk: transactionPk ?? this.transactionPk,
         pairedTransactionFk: pairedTransactionFk.present
@@ -2853,6 +2905,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
         budgetFksExclude: budgetFksExclude.present
             ? budgetFksExclude.value
             : this.budgetFksExclude,
+        isTransfer: isTransfer ?? this.isTransfer,
+        countInTotals: countInTotals ?? this.countInTotals,
       );
   @override
   String toString() {
@@ -2890,7 +2944,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('sharedReferenceBudgetPk: $sharedReferenceBudgetPk, ')
           ..write('objectiveFk: $objectiveFk, ')
           ..write('objectiveLoanFk: $objectiveLoanFk, ')
-          ..write('budgetFksExclude: $budgetFksExclude')
+          ..write('budgetFksExclude: $budgetFksExclude, ')
+          ..write('isTransfer: $isTransfer, ')
+          ..write('countInTotals: $countInTotals')
           ..write(')'))
         .toString();
   }
@@ -2927,7 +2983,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
         sharedReferenceBudgetPk,
         objectiveFk,
         objectiveLoanFk,
-        budgetFksExclude
+        budgetFksExclude,
+        isTransfer,
+        countInTotals
       ]);
   @override
   bool operator ==(Object other) =>
@@ -2966,7 +3024,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.sharedReferenceBudgetPk == this.sharedReferenceBudgetPk &&
           other.objectiveFk == this.objectiveFk &&
           other.objectiveLoanFk == this.objectiveLoanFk &&
-          other.budgetFksExclude == this.budgetFksExclude);
+          other.budgetFksExclude == this.budgetFksExclude &&
+          other.isTransfer == this.isTransfer &&
+          other.countInTotals == this.countInTotals);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Transaction> {
@@ -3001,6 +3061,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String?> objectiveFk;
   final Value<String?> objectiveLoanFk;
   final Value<List<String>?> budgetFksExclude;
+  final Value<bool> isTransfer;
+  final Value<bool> countInTotals;
   final Value<int> rowid;
   const TransactionsCompanion({
     this.transactionPk = const Value.absent(),
@@ -3034,6 +3096,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.objectiveFk = const Value.absent(),
     this.objectiveLoanFk = const Value.absent(),
     this.budgetFksExclude = const Value.absent(),
+    this.isTransfer = const Value.absent(),
+    this.countInTotals = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TransactionsCompanion.insert({
@@ -3068,6 +3132,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.objectiveFk = const Value.absent(),
     this.objectiveLoanFk = const Value.absent(),
     this.budgetFksExclude = const Value.absent(),
+    this.isTransfer = const Value.absent(),
+    this.countInTotals = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : name = Value(name),
         amount = Value(amount),
@@ -3105,6 +3171,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<String>? objectiveFk,
     Expression<String>? objectiveLoanFk,
     Expression<String>? budgetFksExclude,
+    Expression<bool>? isTransfer,
+    Expression<bool>? countInTotals,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3145,6 +3213,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (objectiveFk != null) 'objective_fk': objectiveFk,
       if (objectiveLoanFk != null) 'objective_loan_fk': objectiveLoanFk,
       if (budgetFksExclude != null) 'budget_fks_exclude': budgetFksExclude,
+      if (isTransfer != null) 'is_transfer': isTransfer,
+      if (countInTotals != null) 'count_in_totals': countInTotals,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3181,6 +3251,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       Value<String?>? objectiveFk,
       Value<String?>? objectiveLoanFk,
       Value<List<String>?>? budgetFksExclude,
+      Value<bool>? isTransfer,
+      Value<bool>? countInTotals,
       Value<int>? rowid}) {
     return TransactionsCompanion(
       transactionPk: transactionPk ?? this.transactionPk,
@@ -3219,6 +3291,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       objectiveFk: objectiveFk ?? this.objectiveFk,
       objectiveLoanFk: objectiveLoanFk ?? this.objectiveLoanFk,
       budgetFksExclude: budgetFksExclude ?? this.budgetFksExclude,
+      isTransfer: isTransfer ?? this.isTransfer,
+      countInTotals: countInTotals ?? this.countInTotals,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3331,6 +3405,12 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           .$converterbudgetFksExcluden
           .toSql(budgetFksExclude.value));
     }
+    if (isTransfer.present) {
+      map['is_transfer'] = Variable<bool>(isTransfer.value);
+    }
+    if (countInTotals.present) {
+      map['count_in_totals'] = Variable<bool>(countInTotals.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3374,6 +3454,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('objectiveFk: $objectiveFk, ')
           ..write('objectiveLoanFk: $objectiveLoanFk, ')
           ..write('budgetFksExclude: $budgetFksExclude, ')
+          ..write('isTransfer: $isTransfer, ')
+          ..write('countInTotals: $countInTotals, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7738,6 +7820,8 @@ typedef $$TransactionsTableInsertCompanionBuilder = TransactionsCompanion
   Value<String?> objectiveFk,
   Value<String?> objectiveLoanFk,
   Value<List<String>?> budgetFksExclude,
+  Value<bool> isTransfer,
+  Value<bool> countInTotals,
   Value<int> rowid,
 });
 typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion
@@ -7773,6 +7857,8 @@ typedef $$TransactionsTableUpdateCompanionBuilder = TransactionsCompanion
   Value<String?> objectiveFk,
   Value<String?> objectiveLoanFk,
   Value<List<String>?> budgetFksExclude,
+  Value<bool> isTransfer,
+  Value<bool> countInTotals,
   Value<int> rowid,
 });
 
@@ -7828,6 +7914,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             Value<String?> objectiveFk = const Value.absent(),
             Value<String?> objectiveLoanFk = const Value.absent(),
             Value<List<String>?> budgetFksExclude = const Value.absent(),
+            Value<bool> isTransfer = const Value.absent(),
+            Value<bool> countInTotals = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               TransactionsCompanion(
@@ -7862,6 +7950,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             objectiveFk: objectiveFk,
             objectiveLoanFk: objectiveLoanFk,
             budgetFksExclude: budgetFksExclude,
+            isTransfer: isTransfer,
+            countInTotals: countInTotals,
             rowid: rowid,
           ),
           getInsertCompanionBuilder: ({
@@ -7896,6 +7986,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             Value<String?> objectiveFk = const Value.absent(),
             Value<String?> objectiveLoanFk = const Value.absent(),
             Value<List<String>?> budgetFksExclude = const Value.absent(),
+            Value<bool> isTransfer = const Value.absent(),
+            Value<bool> countInTotals = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               TransactionsCompanion.insert(
@@ -7930,6 +8022,8 @@ class $$TransactionsTableTableManager extends RootTableManager<
             objectiveFk: objectiveFk,
             objectiveLoanFk: objectiveLoanFk,
             budgetFksExclude: budgetFksExclude,
+            isTransfer: isTransfer,
+            countInTotals: countInTotals,
             rowid: rowid,
           ),
         ));
@@ -8088,6 +8182,16 @@ class $$TransactionsTableFilterComposer
           builder: (column, joinBuilders) => ColumnWithTypeConverterFilters(
               column,
               joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get isTransfer => $state.composableBuilder(
+      column: $state.table.isTransfer,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get countInTotals => $state.composableBuilder(
+      column: $state.table.countInTotals,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
 
   $$TransactionsTableFilterComposer get pairedTransactionFk {
     final $$TransactionsTableFilterComposer composer = $state.composerBuilder(
@@ -8291,6 +8395,16 @@ class $$TransactionsTableOrderingComposer
 
   ColumnOrderings<String> get budgetFksExclude => $state.composableBuilder(
       column: $state.table.budgetFksExclude,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get isTransfer => $state.composableBuilder(
+      column: $state.table.isTransfer,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get countInTotals => $state.composableBuilder(
+      column: $state.table.countInTotals,
       builder: (column, joinBuilders) =>
           ColumnOrderings(column, joinBuilders: joinBuilders));
 

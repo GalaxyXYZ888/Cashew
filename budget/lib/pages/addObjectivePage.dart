@@ -247,6 +247,8 @@ class _AddObjectivePageState extends State<AddObjectivePage>
         await database.createOrUpdateTransaction(
           insert: true,
           Transaction(
+            isTransfer: false,
+            countInTotals: true,
             transactionPk: "-1",
             name: "initial-record".tr(),
             note: "",
@@ -1438,6 +1440,8 @@ class _InstallmentObjectivePopupState extends State<InstallmentObjectivePopup> {
                   width: MediaQuery.sizeOf(context).width,
                   onTap: () async {
                     Transaction transaction = Transaction(
+                      isTransfer: false,
+                      countInTotals: true,
                       transactionPk: "-1",
                       name: selectedTitle,
                       amount: getInstallmentPaymentCalculations(

@@ -153,6 +153,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   late bool isAddedToLoanObjective =
       widget.selectedObjective?.type == ObjectiveType.loan ||
           widget.transaction?.objectiveLoanFk != null;
+  // Keeps the user's choice, even while another category is selected
+  late bool selectedCountInTotals = widget.transaction?.countInTotals ?? true;
   // bool isSettingUpBalanceTransfer = false;
 
   String? textAddTransaction = "add-transaction".tr();
@@ -178,11 +180,18 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     });
   }
 
+  // A transfer stays one when it gets another category
+  bool get isTransfer =>
+      widget.transaction?.isTransfer == true ||
+      selectedCategory?.categoryPk == balanceCorrectionCategoryPk;
+
   void setSelectedCategory(TransactionCategory category,
       {bool setIncome = true}) {
     if (isAddedToLoanObjective == false &&
         setIncome &&
-        category.categoryPk != "0" &&
+        category.categoryPk != balanceCorrectionCategoryPk &&
+        // The direction of a transfer never depends on the category
+        widget.transaction?.isTransfer != true &&
         selectedType != TransactionSpecialType.credit &&
         selectedType != TransactionSpecialType.debt) {
       setSelectedIncome(category.income);
@@ -462,13 +471,32 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       Transaction createdTransaction = await createTransaction();
 
-      if (widget.transaction != null) {
+      if (widget.transaction != null && widget.transaction!.isTransfer) {
         // Only ask if changes were made that will affect other balance correction
         // set in the logic of updateCloselyRelatedBalanceTransfer
 
+        Transaction? closelyRelatedTransferCorrectionTransaction =
+            await database.getCloselyRelatedBalanceCorrectionTransaction(
+                widget.transaction!);
+
+        // The category of a linked transfer is always the same on both sides,
+        // so there is no need to ask
+        final bool isLinked =
+            closelyRelatedTransferCorrectionTransaction != null &&
+                (closelyRelatedTransferCorrectionTransaction
+                            .pairedTransactionFk ==
+                        widget.transaction!.transactionPk ||
+                    closelyRelatedTransferCorrectionTransaction.transactionPk ==
+                        widget.transaction!.pairedTransactionFk);
+        final Transaction originalTransaction =
+            await addDefaultMissingValues(widget.transaction!);
+
         // If these fields are touched they will not trigger the popup
-        if ((await addDefaultMissingValues(widget.transaction!)).copyWith(
+        if (originalTransaction.copyWith(
               dateTimeModified: Value(null),
+              categoryFk: isLinked ? "" : null,
+              subCategoryFk: isLinked ? Value(null) : Value.absent(),
+              countInTotals: false,
               walletFk: "",
               name: "",
               note: "",
@@ -479,6 +507,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             ) !=
             createdTransaction.copyWith(
               dateTimeModified: Value(null),
+              categoryFk: isLinked ? "" : null,
+              subCategoryFk: isLinked ? Value(null) : Value.absent(),
+              countInTotals: false,
               walletFk: "",
               name: "",
               note: "",
@@ -487,10 +518,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               objectiveFk: Value(null),
               objectiveLoanFk: Value(null),
             )) {
-          Transaction? closelyRelatedTransferCorrectionTransaction =
-              await database.getCloselyRelatedBalanceCorrectionTransaction(
-                  widget.transaction!);
-
           if (closelyRelatedTransferCorrectionTransaction != null) {
             await openPopup(
               context,
@@ -687,9 +714,11 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       objectiveLoanFk: selectedObjectiveLoanPk,
       budgetFksExclude:
           selectedExcludedBudgetPks.isEmpty ? null : selectedExcludedBudgetPks,
+      isTransfer: isTransfer,
+      countInTotals: selectedCountInTotals,
     );
 
-    return createdTransaction;
+    return database.applyTransferRules(createdTransaction);
   }
 
   Transaction? transactionInitial;
@@ -1377,6 +1406,25 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   ),
                 ),
               ),
+              AnimatedExpanded(
+                expand: isTransfer &&
+                    isAddedToLoanObjective == false &&
+                    selectedCategory != null &&
+                    selectedCategory?.categoryPk != balanceCorrectionCategoryPk,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                      start: 22, end: 22, top: 8, bottom: 5),
+                  child: SelectCountTransferSide(
+                    isIncome: selectedIncome,
+                    value: selectedCountInTotals,
+                    onSwitched: (value) {
+                      setState(() {
+                        selectedCountInTotals = value;
+                      });
+                    },
+                  ),
+                ),
+              ),
               // Wallet picker is in Select Amount... consider removing?
               Provider.of<AllWallets>(context).list.length <= 1
                   ? SizedBox.shrink()
@@ -1751,7 +1799,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           : selectedType == TransactionSpecialType.debt ||
                                   selectedType == TransactionSpecialType.credit
                               ? "borrowed".tr()
-                              : selectedCategory?.categoryPk == "0"
+                              : isTransfer
                                   ? "transfer-in".tr()
                                   : null,
                       incomeIconColor: isAddedToLoanObjective ||
@@ -1764,7 +1812,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           : selectedType == TransactionSpecialType.debt ||
                                   selectedType == TransactionSpecialType.credit
                               ? "lent".tr()
-                              : selectedCategory?.categoryPk == "0"
+                              : isTransfer
                                   ? "transfer-out".tr()
                                   : null,
                       expenseIconColor: isAddedToLoanObjective ||
@@ -2222,6 +2270,38 @@ class SelectIncludeAmount extends StatelessWidget {
       backgroundColor:
           Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
       initialValue: selectedPaid,
+      onSwitched: onSwitched,
+    );
+  }
+}
+
+// Whether one side of a transfer counts as an expense or as income
+class SelectCountTransferSide extends StatelessWidget {
+  const SelectCountTransferSide({
+    required this.isIncome,
+    required this.value,
+    required this.onSwitched,
+    super.key,
+  });
+  final bool isIncome;
+  final bool value;
+  final Function(bool) onSwitched;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsContainerSwitch(
+      icon: isIncome
+          ? appStateSettings["outlinedIcons"]
+              ? Icons.arrow_circle_down_outlined
+              : Icons.arrow_circle_down_rounded
+          : appStateSettings["outlinedIcons"]
+              ? Icons.arrow_circle_up_outlined
+              : Icons.arrow_circle_up_rounded,
+      title: isIncome ? "Count as income" : "Count as expense",
+      enableBorderRadius: true,
+      backgroundColor:
+          Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
+      initialValue: value,
       onSwitched: onSwitched,
     );
   }
@@ -3455,7 +3535,7 @@ Future checkToDeleteCloselyRelatedBalanceCorrectionTransaction(
   BuildContext context, {
   required Transaction transaction,
 }) async {
-  if (transaction.categoryFk == "0") {
+  if (transaction.isTransfer) {
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
@@ -3700,6 +3780,8 @@ class SelectTransactionTypePopup extends StatelessWidget {
                         .background
                         .withOpacity(0.5),
                     transaction: Transaction(
+                      isTransfer: false,
+                      countInTotals: true,
                       transactionPk: "-1",
                       name: "",
                       amount: 100,
@@ -3726,6 +3808,8 @@ class SelectTransactionTypePopup extends StatelessWidget {
                               EdgeInsetsDirectional.symmetric(horizontal: 6),
                           allowOpenIntoObjectiveLoanPage: false,
                           transaction: Transaction(
+                            isTransfer: false,
+                            countInTotals: true,
                             transactionPk: "-1",
                             name: "",
                             amount: 0,

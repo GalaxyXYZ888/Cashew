@@ -192,6 +192,8 @@ Future<Transaction?> processAddTransactionFromParams(
 
   final int? rowId = await database.createOrUpdateTransaction(
     Transaction(
+      isTransfer: false,
+      countInTotals: true,
       transactionPk: "-1",
       name: title,
       amount: amount,

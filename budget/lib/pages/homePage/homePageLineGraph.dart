@@ -205,6 +205,7 @@ class PastSpendingGraph extends StatelessWidget {
                       customEndDate: customEndDateChecked,
                       totalSpentBefore: totalSpentBefore,
                       isIncome: isIncome,
+                      removeBalanceCorrection: isTotalOfCategory(searchFilters),
                       allWallets:
                           Provider.of<AllWallets>(context, listen: false),
                       showCumulativeSpending:
@@ -305,9 +306,9 @@ List<Pair> calculatePoints(CalculatePointsParams p) {
 
   for (Transaction transaction in p.transactions) {
     // Remove balance correction transactions if not showing all transactions
-    if (p.isIncome != null && transaction.categoryFk == "0") continue;
+    if (p.isIncome != null && transaction.countInTotals == false) continue;
 
-    if (p.removeBalanceCorrection == true && transaction.categoryFk == "0")
+    if (p.removeBalanceCorrection == true && transaction.countInTotals == false)
       continue;
 
     if (p.isPaidOnly && transaction.paid == false) continue;

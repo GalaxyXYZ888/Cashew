@@ -8,8 +8,10 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
+import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
+import 'package:budget/widgets/iconButtonScaled.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -990,6 +992,8 @@ Future<String?> createCorrectionTransaction(
   String? title,
   String? pairedTransactionFk,
   String? objectiveLoanPk,
+  MainAndSubcategory? category,
+  bool countInTotals = false,
 }) async {
   await initializeBalanceCorrectionCategory();
 
@@ -1002,7 +1006,10 @@ Future<String?> createCorrectionTransaction(
       name: title ?? "",
       amount: amount,
       note: note ?? "",
-      categoryFk: "0",
+      categoryFk: category?.main?.categoryPk ?? balanceCorrectionCategoryPk,
+      subCategoryFk: category?.sub?.categoryPk,
+      isTransfer: true,
+      countInTotals: countInTotals,
       walletFk: wallet.walletPk,
       dateCreated: dateTime ?? DateTime.now(),
       income: amount > 0,
@@ -1065,7 +1072,128 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           : Provider.of<AllWallets>(context, listen: false)
               .indexedByPk[appStateSettings["selectedWalletPk"]];
 
+  // Shared by both sides of the transfer
+  MainAndSubcategory? selectedCategory;
+  bool countAsExpense = false;
+  bool countAsIncome = false;
+
   // double transferFee = 0;
+
+  Future<void> selectCategory() async {
+    MainAndSubcategory result = await selectCategorySequence(
+      context,
+      selectedCategory: selectedCategory?.main,
+      setSelectedCategory: null,
+      selectedSubCategory: selectedCategory?.sub,
+      setSelectedSubCategory: null,
+      selectedIncomeInitial: null,
+    );
+    if (result.main == null || mounted == false) return;
+    setState(() {
+      selectedCategory =
+          result.main!.categoryPk == balanceCorrectionCategoryPk
+              ? null
+              : result;
+    });
+  }
+
+  Widget categorySelector() {
+    final TransactionCategory? category =
+        selectedCategory?.sub ?? selectedCategory?.main;
+    return Column(
+      children: [
+        Tappable(
+          color: getColor(context, "lightDarkAccentHeavyLight"),
+          borderRadius: 12,
+          onTap: selectCategory,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: category == null
+                      ? Icon(
+                          appStateSettings["outlinedIcons"]
+                              ? Icons.category_outlined
+                              : Icons.category_rounded,
+                          color: Theme.of(context).colorScheme.secondary,
+                        )
+                      : IgnorePointer(
+                          child: CategoryIcon(
+                            key: ValueKey(category.categoryPk),
+                            category: category,
+                            size: 22,
+                            sizePadding: 14,
+                            borderRadius: 10,
+                            margin: EdgeInsetsDirectional.zero,
+                          ),
+                        ),
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: TextFont(
+                    text: category == null
+                        ? "Category (optional)"
+                        : [
+                            selectedCategory!.main!.name,
+                            if (selectedCategory!.sub != null)
+                              selectedCategory!.sub!.name,
+                          ].join(" / "),
+                    fontSize: 17,
+                    maxLines: 2,
+                  ),
+                ),
+                if (category != null)
+                  IconButtonScaled(
+                    tooltip: "clear".tr(),
+                    iconData: Icons.close_rounded,
+                    iconSize: 18,
+                    scale: 1.5,
+                    onTap: () {
+                      setState(() {
+                        selectedCategory = null;
+                        countAsExpense = false;
+                        countAsIncome = false;
+                      });
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+        AnimatedExpanded(
+          expand: category != null,
+          child: Column(
+            children: [
+              SizedBox(height: 7),
+              SelectCountTransferSide(
+                isIncome: false,
+                value: countAsExpense,
+                onSwitched: (value) {
+                  setState(() {
+                    countAsExpense = value;
+                  });
+                },
+              ),
+              SizedBox(height: 7),
+              SelectCountTransferSide(
+                isIncome: true,
+                value: countAsIncome,
+                onSwitched: (value) {
+                  setState(() {
+                    countAsIncome = value;
+                  });
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -1182,6 +1310,8 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
       enteredAmount *
           getAmountRatioWalletTransferTo(allWallets, walletTo!.walletPk),
       walletTo!,
+      category: selectedCategory,
+      countInTotals: isNegative ? countAsExpense : countAsIncome,
       note: note,
       dateTime: selectedDateTimeSetToNow.add(Duration(seconds: 1)),
       title: selectedTitle == ""
@@ -1197,6 +1327,8 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
       enteredAmount *
           getAmountRatioWalletTransferFrom(allWallets, walletFrom.walletPk),
       walletFrom,
+      category: selectedCategory,
+      countInTotals: isNegative ? countAsIncome : countAsExpense,
       note: note,
       dateTime: selectedDateTimeSetToNow,
       title: selectedTitle == ""
@@ -1479,6 +1611,12 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
             },
             allowZero: true,
           ),
+          // Loan payments never count as income or expense
+          if (widget.initialObjectiveLoanPk == null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 13),
+              child: categorySelector(),
+            ),
           Row(
             children: [
               // Padding(

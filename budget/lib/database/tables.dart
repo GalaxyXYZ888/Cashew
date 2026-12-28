@@ -24,10 +24,18 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 47;
+int schemaVersionGlobal = 48;
 
 // Marks a database as made by this fork, see ForkInfo
 const String forkMarkerName = "cashew-galaxy";
+
+// The balance correction category. A transfer without a category has this one
+const String balanceCorrectionCategoryPk = "0";
+
+// Up to schema 47 the category was the only sign of a transfer
+const String markBalanceCorrectionsAsTransfers =
+    "UPDATE transactions SET is_transfer = 1, count_in_totals = 0 "
+    "WHERE category_fk = '$balanceCorrectionCategoryPk'";
 
 // To update and migrate the database, check the README
 
@@ -96,6 +104,19 @@ List<HomePageWidgetDisplay> defaultWalletHomePageWidgetDisplay = [
   HomePageWidgetDisplay.WalletSwitcher,
   HomePageWidgetDisplay.WalletList,
 ];
+
+// Whether these filters select one or more real categories. The balance
+// correction category doesn't count, since nothing in it does either
+bool isTotalOfCategory(SearchFilters? searchFilters,
+    {List<String>? categoryFks}) {
+  if (categoryFks != null &&
+      categoryFks.isNotEmpty &&
+      categoryFks.contains(balanceCorrectionCategoryPk) == false) return true;
+  if (searchFilters == null) return false;
+  return (searchFilters.categoryPks.isNotEmpty ||
+          (searchFilters.subcategoryPks?.isNotEmpty ?? false)) &&
+      searchFilters.categoryPks.contains(balanceCorrectionCategoryPk) == false;
+}
 
 bool isFilterSelectedWithDefaults(
     List<BudgetTransactionFilters>? filters, BudgetTransactionFilters filter) {
@@ -335,6 +356,11 @@ class Transactions extends Table {
       text().references(Objectives, #objectivePk).nullable()();
   TextColumn get budgetFksExclude =>
       text().map(const StringListInColumnConverter()).nullable()();
+  // One side of a transfer, or a balance correction. It can have any category
+  BoolColumn get isTransfer => boolean().withDefault(const Constant(false))();
+  // When false, it is left out of income, expense, category and budget totals.
+  // Account balances and net worth always include it. Only transfers can be false
+  BoolColumn get countInTotals => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {transactionPk};
@@ -1186,6 +1212,13 @@ class FinanceDatabase extends _$FinanceDatabase {
               await m.createTable(schema.forkInfo);
               await insertForkMarker();
             },
+            from47To48: (m, schema) async {
+              await m.addColumn(
+                  schema.transactions, schema.transactions.isTransfer);
+              await m.addColumn(
+                  schema.transactions, schema.transactions.countInTotals);
+              await customStatement(markBalanceCorrectionsAsTransfers);
+            },
           ),
         );
       },
@@ -1422,6 +1455,11 @@ class FinanceDatabase extends _$FinanceDatabase {
         ])
         ..addColumns([totalAmt])
         ..where(transactions.walletFk.equals(wallet.walletPk) &
+            // Should match the day totals in TransactionEntries
+            (budget == null
+                ? onlyShowIfCountsTowardsNet(transactions, searchFilters,
+                    categoryFks: categoryFks)
+                : Constant(true)) &
             // If we use a budget time period,
             // Only calculate the net spending within that period!
             (end == null
@@ -3445,6 +3483,58 @@ class FinanceDatabase extends _$FinanceDatabase {
     return transaction;
   }
 
+  // Balance corrections are always transfers and never count in the totals
+  // Everything that is not a transfer always counts
+  Transaction applyTransferRules(Transaction transaction) {
+    if (transaction.categoryFk == balanceCorrectionCategoryPk)
+      return transaction.copyWith(isTransfer: true, countInTotals: false);
+    if (transaction.isTransfer == false)
+      return transaction.copyWith(countInTotals: true);
+    return transaction;
+  }
+
+  TransactionsCompanion applyTransferRulesToCompanion(
+      TransactionsCompanion transaction) {
+    if (transaction.categoryFk.present &&
+        transaction.categoryFk.value == balanceCorrectionCategoryPk)
+      return transaction.copyWith(
+          isTransfer: Value(true), countInTotals: Value(false));
+    if (transaction.isTransfer.present == false ||
+        transaction.isTransfer.value == false)
+      return transaction.copyWith(countInTotals: Value(true));
+    return transaction;
+  }
+
+  // Both sides of a linked transfer share one category. After some transactions
+  // were saved, give the other side of each one the same category.
+  // Each side keeps its own countInTotals
+  Future<void> syncCategoryToOtherTransferSide(
+      List<Transaction> savedTransactions) async {
+    final Set<String> savedPks =
+        savedTransactions.map((t) => t.transactionPk).toSet();
+    for (Transaction saved in savedTransactions) {
+      if (saved.isTransfer == false) continue;
+      final List<Transaction> otherSides = await (select(transactions)
+            ..where((t) =>
+                t.isTransfer.equals(true) &
+                (t.pairedTransactionFk.equals(saved.transactionPk) |
+                    t.transactionPk.equals(saved.pairedTransactionFk ?? ""))))
+          .get();
+      for (Transaction otherSide in otherSides) {
+        if (savedPks.contains(otherSide.transactionPk)) continue;
+        if (otherSide.categoryFk == saved.categoryFk &&
+            otherSide.subCategoryFk == saved.subCategoryFk) continue;
+        await update(transactions).replace(
+          applyTransferRules(otherSide.copyWith(
+            categoryFk: saved.categoryFk,
+            subCategoryFk: Value(saved.subCategoryFk),
+            dateTimeModified: Value(DateTime.now()),
+          )),
+        );
+      }
+    }
+  }
+
   // create or update a new transaction
   Future<int?>? createOrUpdateTransaction(
     Transaction transaction, {
@@ -3481,10 +3571,12 @@ class FinanceDatabase extends _$FinanceDatabase {
           transaction.copyWith(income: true, amount: transaction.amount.abs());
     }
 
-    // Preserve order of balance correction transaction
+    transaction = applyTransferRules(transaction);
+
+    // Preserve order of the two sides of a transfer
     // Negative entries at 30 seconds on the minute
     // Positive entries at 31 seconds on the minute
-    if (transaction.categoryFk == "0") {
+    if (transaction.isTransfer) {
       if (transaction.amount < 0) {
         transaction = transaction.copyWith(
             dateCreated: transaction.dateCreated
@@ -3610,8 +3702,12 @@ class FinanceDatabase extends _$FinanceDatabase {
       companionToInsert = companionToInsert.copyWith(methodAdded: Value(null));
     }
 
-    return into(transactions)
+    final int rowId = await into(transactions)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    if (transaction.isTransfer)
+      await syncCategoryToOtherTransferSide(
+          [await getTransactionFromRowId(rowId)]);
+    return rowId;
   }
 
   // ************************************************************
@@ -3828,15 +3924,20 @@ class FinanceDatabase extends _$FinanceDatabase {
   // This is good for a migration!
   Future<bool> updateBatchTransactionsOnly(
       List<Transaction> transactionsInserting) async {
+    transactionsInserting =
+        transactionsInserting.map(applyTransferRules).toList();
     await batch((batch) {
       batch.insertAll(transactions, transactionsInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await syncCategoryToOtherTransferSide(transactionsInserting);
     return true;
   }
 
   Future<bool> createBatchTransactionsOnly(
       List<TransactionsCompanion> transactionsInserting) async {
+    transactionsInserting =
+        transactionsInserting.map(applyTransferRulesToCompanion).toList();
     await batch((batch) {
       batch.insertAll(transactions, transactionsInserting,
           mode: InsertMode.insert);
@@ -5788,8 +5889,13 @@ class FinanceDatabase extends _$FinanceDatabase {
 
     Expression<bool> isInWalletPks =
         onlyShowBasedOnWalletFks(tbl, searchFilters.walletPks);
+    // The balance correction filter shows everything that is left out of the
+    // totals, so income, expense and balance corrections add up to the net
     Expression<bool> isInCategoryPks =
-        onlyShowBasedOnCategoryFks(tbl, searchFilters.categoryPks, null);
+        onlyShowBasedOnCategoryFks(tbl, searchFilters.categoryPks, null) |
+            (searchFilters.categoryPks.contains(balanceCorrectionCategoryPk)
+                ? tbl.countInTotals.equals(false)
+                : Constant(false));
     Expression<bool> isInSubcategoryPks =
         onlyShowBasedOnSubcategoryFks(tbl, searchFilters.subcategoryPks);
     Expression<bool> isInBudgetPks =
@@ -5802,9 +5908,9 @@ class FinanceDatabase extends _$FinanceDatabase {
         onlyShowBasedOnObjectiveLoanFks(tbl, searchFilters.objectiveLoanPks);
 
     Expression<bool> isBalanceCorrectionAnd =
-        searchFilters.categoryPks.contains("0")
+        searchFilters.categoryPks.contains(balanceCorrectionCategoryPk)
             ? Constant(true)
-            : tbl.categoryFk.equals("0").not();
+            : tbl.countInTotals.equals(true);
     Expression<bool> isNotLoan = tbl.objectiveLoanFk.isNull() &
         tbl.type.isNotInValues(
             [TransactionSpecialType.credit, TransactionSpecialType.debt]);
@@ -6106,7 +6212,7 @@ class FinanceDatabase extends _$FinanceDatabase {
               isFilterSelectedWithDefaults(budgetTransactionFilters,
                   BudgetTransactionFilters.includeBalanceCorrection),
             ) |
-            (tbl.categoryFk.equals("0").not())
+            tbl.countInTotals.equals(true)
         : Constant(true);
 
     return memberIncluded &
@@ -6261,11 +6367,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     return (income != null ? tbl.income.equals(income) : Constant(true));
   }
 
-  // Balance correction category has pk "0"
+  // Leave out balance corrections and transfer sides that don't count
   // We also want to include these transactions if isIncome is null (total net spending)
   Expression<bool> onlyShowIfNotBalanceCorrection(
       $TransactionsTable tbl, bool? isIncome) {
-    return ((tbl.categoryFk.equals("0").not()) |
+    return (tbl.countInTotals.equals(true) |
         (isIncome == null ? Constant(true) : Constant(false)));
   }
 
@@ -6710,7 +6816,17 @@ class FinanceDatabase extends _$FinanceDatabase {
         ((tbl.objectiveLoanFk.isNull() &
             tbl.type.isNotInValues(
                 [TransactionSpecialType.credit, TransactionSpecialType.debt]) &
-            tbl.categoryFk.equals("0").not()));
+            tbl.countInTotals.equals(true)));
+  }
+
+  // Net totals include every transaction, except when they are the total of a
+  // category: a transfer side that doesn't count is left out of those
+  Expression<bool> onlyShowIfCountsTowardsNet(
+      $TransactionsTable tbl, SearchFilters? searchFilters,
+      {List<String>? categoryFks}) {
+    return isTotalOfCategory(searchFilters, categoryFks: categoryFks)
+        ? tbl.countInTotals.equals(true)
+        : Constant(true);
   }
 
   Stream<TotalWithCount?> watchTotalWithCountOfWallet({
@@ -6748,6 +6864,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             transactions.walletFk.equals(wallet.walletPk) &
             (onlyShowIfNotBalanceCorrection(transactions, isIncome) |
                 Constant(includeBalanceCorrection)) &
+            onlyShowIfCountsTowardsNet(transactions, searchFilters) &
             onlyShowIfOnlyExpenseAndIncome(transactions, onlyIncomeAndExpense) &
             onlyShowIfFollowCustomPeriodCycle(
               transactions,
@@ -7243,6 +7360,7 @@ class FinanceDatabase extends _$FinanceDatabase {
               // otherwise midnight transactions on start of month
               // will be counted twice in all spending page cumulative total!
               transactions.dateCreated.isSmallerThanValue(startDate) &
+              onlyShowIfCountsTowardsNet(transactions, searchFilters) &
               onlyShowIfFollowsSearchFilters(
                 transactions,
                 searchFilters,
@@ -7328,6 +7446,7 @@ class FinanceDatabase extends _$FinanceDatabase {
               joinedWithObjectives: false,
               joinedWithObjectiveLoans: null,
             ) &
+            onlyShowIfCountsTowardsNet(transactions, searchFilters) &
             transactions.walletFk.equals(wallet.walletPk) &
             onlyShowIfFollowCustomPeriodCycle(
               transactions,
@@ -7471,7 +7590,7 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   // Created within a second, is of the opposite polarity
-  // category type of balance transaction
+  // Is also a transfer
   // Is not the current balance transaction
   Future<Transaction?> getCloselyRelatedBalanceCorrectionTransaction(
       Transaction originalBalanceCorrection) async {
@@ -7494,7 +7613,7 @@ class FinanceDatabase extends _$FinanceDatabase {
       return (await (select(transactions)
                 ..where(
                   (t) =>
-                      t.categoryFk.equals("0") &
+                      t.isTransfer.equals(true) &
                       evaluateIfNull(
                         t.type
                             .equals(originalBalanceCorrection.type?.index ?? 0),
@@ -7549,6 +7668,10 @@ class FinanceDatabase extends _$FinanceDatabase {
       income: closeBalanceCorrection.income,
       objectiveFk: Value(closeBalanceCorrection.objectiveFk),
       objectiveLoanFk: Value(closeBalanceCorrection.objectiveLoanFk),
+      // The category is shared by both sides, but each side decides on its own
+      // whether it counts
+      isTransfer: true,
+      countInTotals: closeBalanceCorrection.countInTotals,
       amount: originalBalanceCorrection.amount.abs() *
           double.parse(
             (closeBalanceCorrection.income

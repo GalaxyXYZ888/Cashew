@@ -1079,6 +1079,8 @@ class _ImportingEntriesPopupState extends State<ImportingEntriesPopup> {
 
     return ImportingTransactionAndTitle(
       Transaction(
+        isTransfer: false,
+        countInTotals: true,
         transactionPk: "-1",
         name: name,
         amount: amount,
