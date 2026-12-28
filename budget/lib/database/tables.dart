@@ -24,7 +24,10 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 46;
+int schemaVersionGlobal = 47;
+
+// Marks a database as made by this fork, see ForkInfo
+const String forkMarkerName = "cashew-galaxy";
 
 // To update and migrate the database, check the README
 
@@ -483,6 +486,16 @@ class AppSettings extends Table {
       dateTime().clientDefault(() => new DateTime.now())();
 }
 
+// Upstream also uses schema 47 and up, for other changes. A row with
+// forkMarkerName in this table is how an import recognizes the fork's own files.
+@DataClassName('ForkInfoEntry')
+class ForkInfo extends Table {
+  TextColumn get name => text()();
+
+  @override
+  Set<Column> get primaryKey => {name};
+}
+
 @DataClassName('ScannerTemplate')
 class ScannerTemplates extends Table {
   TextColumn get scannerTemplatePk => text().clientDefault(() => uuid.v4())();
@@ -686,6 +699,7 @@ class CategoryWithTotal {
   ScannerTemplates,
   DeleteLogs,
   Objectives,
+  ForkInfo,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -695,11 +709,17 @@ class FinanceDatabase extends _$FinanceDatabase {
   @override
   int get schemaVersion => schemaVersionGlobal;
 
+  Future<void> insertForkMarker() {
+    return customStatement(
+        "INSERT OR IGNORE INTO fork_info (name) VALUES (?)", [forkMarkerName]);
+  }
+
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+        await insertForkMarker();
       },
       // import 'package:drift_dev/api/migrations.dart';
       // beforeOpen: (details) async {
@@ -1161,6 +1181,10 @@ class FinanceDatabase extends _$FinanceDatabase {
                     "Migration Error: Error creating column objectives.type " +
                         e.toString());
               }
+            },
+            from46To47: (m, schema) async {
+              await m.createTable(schema.forkInfo);
+              await insertForkMarker();
             },
           ),
         );
