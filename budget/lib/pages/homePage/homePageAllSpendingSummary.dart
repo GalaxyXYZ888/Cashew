@@ -11,7 +11,8 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/util/keepAliveClientMixin.dart';
-import 'package:budget/widgets/transactionsAmountBox.dart';
+import 'package:budget/widgets/amountSummaryCard.dart';
+import 'package:budget/widgets/periodCyclePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,10 @@ class HomePageAllSpendingSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final VoidCallback openSettings = () async {
+      await openAllSpendingSettings(context);
+      homePageStateKey.currentState?.refreshState();
+    };
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(
         stream: database
@@ -42,27 +47,31 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: TransactionsAmountBox(
-                      onLongPress: () async {
-                        await openAllSpendingSettings(context);
-                        homePageStateKey.currentState?.refreshState();
-                      },
-                      label: "expense".tr(),
-                      totalWithCountStream:
-                          database.watchTotalWithCountOfWallet(
-                        isIncome: false,
-                        allWallets: Provider.of<AllWallets>(context),
-                        followCustomPeriodCycle: true,
-                        cycleSettingsExtension: "AllSpendingSummary",
-                        onlyIncomeAndExpense: true,
-                        searchFilters:
-                            SearchFilters(
-                          walletPks: walletPks ?? [],
-                          includeTransfers:
-                              appStateSettings["transfersCountAsExpense"] == true,
+                    child: AmountSummaryCard(
+                      summaries: [
+                        AmountSummary(
+                          onLongPress: openSettings,
+                          label: "expense".tr(),
+                          isIncome: false,
+                          period: getLabelOfSelectedCustomPeriod(
+                              "AllSpendingSummary"),
+                          totalWithCountStream:
+                              database.watchTotalWithCountOfWallet(
+                            isIncome: false,
+                            allWallets: Provider.of<AllWallets>(context),
+                            followCustomPeriodCycle: true,
+                            cycleSettingsExtension: "AllSpendingSummary",
+                            onlyIncomeAndExpense: true,
+                            searchFilters: SearchFilters(
+                              walletPks: walletPks ?? [],
+                              includeTransfers:
+                                  appStateSettings["transfersCountAsExpense"] ==
+                                      true,
+                            ),
+                          ),
+                          textColor: getColor(context, "expenseAmount"),
                         ),
-                      ),
-                      textColor: getColor(context, "expenseAmount"),
+                      ],
                       openPage: TransactionsSearchPage(
                         showIncludeTransfersSwitch: true,
                         initialFilters: SearchFilters().copyWith(
@@ -76,27 +85,31 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                   ),
                   SizedBox(width: 13),
                   Expanded(
-                    child: TransactionsAmountBox(
-                      onLongPress: () async {
-                        await openAllSpendingSettings(context);
-                        homePageStateKey.currentState?.refreshState();
-                      },
-                      label: "income".tr(),
-                      totalWithCountStream:
-                          database.watchTotalWithCountOfWallet(
-                        isIncome: true,
-                        allWallets: Provider.of<AllWallets>(context),
-                        followCustomPeriodCycle: true,
-                        cycleSettingsExtension: "AllSpendingSummary",
-                        onlyIncomeAndExpense: true,
-                        searchFilters:
-                            SearchFilters(
-                          walletPks: walletPks ?? [],
-                          includeTransfers:
-                              appStateSettings["transfersCountAsIncome"] == true,
+                    child: AmountSummaryCard(
+                      summaries: [
+                        AmountSummary(
+                          onLongPress: openSettings,
+                          label: "income".tr(),
+                          isIncome: true,
+                          period: getLabelOfSelectedCustomPeriod(
+                              "AllSpendingSummary"),
+                          totalWithCountStream:
+                              database.watchTotalWithCountOfWallet(
+                            isIncome: true,
+                            allWallets: Provider.of<AllWallets>(context),
+                            followCustomPeriodCycle: true,
+                            cycleSettingsExtension: "AllSpendingSummary",
+                            onlyIncomeAndExpense: true,
+                            searchFilters: SearchFilters(
+                              walletPks: walletPks ?? [],
+                              includeTransfers:
+                                  appStateSettings["transfersCountAsIncome"] ==
+                                      true,
+                            ),
+                          ),
+                          textColor: getColor(context, "incomeAmount"),
                         ),
-                      ),
-                      textColor: getColor(context, "incomeAmount"),
+                      ],
                       openPage: TransactionsSearchPage(
                         showIncludeTransfersSwitch: true,
                         initialFilters: SearchFilters().copyWith(

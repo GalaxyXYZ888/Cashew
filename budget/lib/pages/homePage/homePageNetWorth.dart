@@ -14,7 +14,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
-import 'package:budget/widgets/transactionsAmountBox.dart';
+import 'package:budget/widgets/amountSummaryCard.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +24,9 @@ class HomePageNetWorth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? currencyKey = Provider.of<AllWallets>(context)
+        .indexedByPk[appStateSettings["selectedWalletPk"]]
+        ?.currency;
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(
           stream:
@@ -39,51 +42,54 @@ class HomePageNetWorth extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsetsDirectional.only(
                     bottom: 13, start: 13, end: 13),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: TransactionsAmountBox(
-                        onLongPress: () async {
-                          await openNetWorthSettings(context);
-                          homePageStateKey.currentState?.refreshState();
-                        },
-                        label: "net-worth".tr(),
-                        getTextColor: _netTotalColor(context),
-                        absolute: false,
-                        currencyKey: Provider.of<AllWallets>(context)
-                            .indexedByPk[appStateSettings["selectedWalletPk"]]
-                            ?.currency,
-                        totalWithCountStream:
-                            database.watchTotalWithCountOfWallet(
-                          isIncome: null,
-                          allWallets: Provider.of<AllWallets>(context),
-                          followCustomPeriodCycle: true,
-                          cycleSettingsExtension: "NetWorth",
-                          searchFilters:
-                              SearchFilters(walletPks: walletPks ?? []),
-                        ),
-                        // getTextColor: (amount) => amount == 0
-                        //     ? getColor(context, "black")
-                        //     : amount > 0
-                        //         ? getColor(context, "incomeAmount")
-                        //         : getColor(context, "expenseAmount"),
-                        textColor: getColor(context, "black"),
-                        openPage: WalletDetailsPage(
-                          wallet: null,
-                          initialSearchFilters: SearchFilters(
-                            dateTimeRange:
-                                getDateTimeRangeForPassedSearchFilters(
-                              cycleSettingsExtension: "NetWorth",
-                            ),
-                          ),
-                        ),
+                child: AmountSummaryCard(
+                  summaries: [
+                    AmountSummary(
+                      onLongPress: () async {
+                        await openNetWorthSettings(context);
+                        homePageStateKey.currentState?.refreshState();
+                      },
+                      label: "net-worth".tr(),
+                      period: getLabelOfSelectedCustomPeriod("NetWorth"),
+                      totalWithCountStream:
+                          database.watchTotalWithCountOfWallet(
+                        isIncome: null,
+                        allWallets: Provider.of<AllWallets>(context),
+                        followCustomPeriodCycle: true,
+                        cycleSettingsExtension: "NetWorth",
+                        searchFilters:
+                            SearchFilters(walletPks: walletPks ?? []),
                       ),
+                      currencyKey: currencyKey,
+                      getTextColor: _netTotalColor(context),
+                      textColor: getColor(context, "black"),
                     ),
-                    SizedBox(width: 13),
-                    Expanded(child: _NetTotalBox()),
+                    // The net total of the all spending page. It follows the
+                    // period selected there, for all accounts
+                    AmountSummary(
+                      onLongPress: () async {
+                        await _openNetTotalSettings(context);
+                        homePageStateKey.currentState?.refreshState();
+                      },
+                      label: "net-total".tr(),
+                      period: getLabelOfSelectedCustomPeriod(""),
+                      totalWithCountStream:
+                          database.watchTotalWithCountOfWallet(
+                        isIncome: null,
+                        allWallets: Provider.of<AllWallets>(context),
+                        followCustomPeriodCycle: true,
+                        cycleSettingsExtension: "",
+                        searchFilters: SearchFilters(),
+                      ),
+                      currencyKey: currencyKey,
+                      getTextColor: _netTotalColor(context),
+                      textColor: getColor(context, "black"),
+                    ),
                   ],
+                  openPage: WalletDetailsPage(
+                    wallet: null,
+                    initialSearchFilters: SearchFilters(),
+                  ),
                 ),
               );
             }
@@ -93,49 +99,19 @@ class HomePageNetWorth extends StatelessWidget {
   }
 }
 
-// The net total of the all spending page. It follows the period selected there,
-// for all accounts
-class _NetTotalBox extends StatelessWidget {
-  const _NetTotalBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return TransactionsAmountBox(
-      onLongPress: () async {
-        await openBottomSheet(
-          context,
-          PopupFramework(
-            title: "net-total".tr(),
-            subtitle: "select-period".tr(),
-            child: WalletPickerPeriodCycle(
-              allWalletsSettingKey: null,
-              cycleSettingsExtension: "",
-              homePageWidgetDisplay: null,
-            ),
-          ),
-        );
-        homePageStateKey.currentState?.refreshState();
-      },
-      label: "net-total".tr(),
-      getTextColor: _netTotalColor(context),
-      absolute: false,
-      currencyKey: Provider.of<AllWallets>(context)
-          .indexedByPk[appStateSettings["selectedWalletPk"]]
-          ?.currency,
-      totalWithCountStream: database.watchTotalWithCountOfWallet(
-        isIncome: null,
-        allWallets: Provider.of<AllWallets>(context),
-        followCustomPeriodCycle: true,
+Future _openNetTotalSettings(BuildContext context) {
+  return openBottomSheet(
+    context,
+    PopupFramework(
+      title: "net-total".tr(),
+      subtitle: "select-period".tr(),
+      child: WalletPickerPeriodCycle(
+        allWalletsSettingKey: null,
         cycleSettingsExtension: "",
-        searchFilters: SearchFilters(),
+        homePageWidgetDisplay: null,
       ),
-      textColor: getColor(context, "black"),
-      openPage: WalletDetailsPage(
-        wallet: null,
-        initialSearchFilters: SearchFilters(),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 Color Function(double)? _netTotalColor(BuildContext context) {
