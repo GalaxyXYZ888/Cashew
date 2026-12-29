@@ -107,12 +107,11 @@ void main() {
       await database.into(database.categories).insert(
           CategoriesCompanion.insert(
               categoryPk: Value(pk), name: pk, order: 0));
-    await database.into(database.categories).insert(
-        CategoriesCompanion.insert(
-            categoryPk: Value("coffee"),
-            mainCategoryPk: Value("food"),
-            name: "coffee",
-            order: 0));
+    await database.into(database.categories).insert(CategoriesCompanion.insert(
+        categoryPk: Value("coffee"),
+        mainCategoryPk: Value("food"),
+        name: "coffee",
+        order: 0));
     await database.into(database.bankAccounts).insert(
         BankAccountsCompanion.insert(
             bankAccountPk: Value("bank"),
@@ -289,8 +288,8 @@ void main() {
       await database.createOrUpdateTransaction(transaction("mine", -5));
       final BankMovement first = await addMovement("first", -5);
       await addMovement("second", -5);
-      expect(await database.watchPossibleDuplicates().first,
-          {"first", "second"});
+      expect(
+          await database.watchPossibleDuplicates().first, {"first", "second"});
       final Transaction before = await database.getTransactionFromPk("mine");
       await database.linkBankMovement(first, "mine");
       expect(await database.getTransactionFromPk("mine"), before);
@@ -306,20 +305,20 @@ void main() {
   group("suggested category", () {
     test("the one used last for the same shop", () async {
       final BankMovement first = await addMovement("a", -5);
-      await database.approveBankMovement(
-          first,
-          transaction("-1", -5).copyWith(subCategoryFk: Value("coffee")),
-          "0");
+      await database.approveBankMovement(first,
+          transaction("-1", -5).copyWith(subCategoryFk: Value("coffee")), "0");
       final CategorySuggester suggest = await suggester();
-      final CategorySuggestion found = suggest.suggest(
-          await addMovement("b", -9, name: "TPA-SHOP.PT Z9Y8X7"))!;
-      expect(
-          (
-            found.category.categoryPk,
-            found.subCategory?.categoryPk,
-            found.isFromLastTime
-          ),
-          ("food", "coffee", true));
+      final CategorySuggestion found = suggest
+          .suggest(await addMovement("b", -9, name: "TPA-SHOP.PT Z9Y8X7"))!;
+      expect((
+        found.category.categoryPk,
+        found.subCategory?.categoryPk,
+        found.isFromLastTime
+      ), (
+        "food",
+        "coffee",
+        true
+      ));
       expect(suggest.suggest(await addMovement("c", -9, name: "TPA-OTHER")),
           isNull);
     });
@@ -357,8 +356,8 @@ void main() {
       expect((found.category.categoryPk, found.subCategory?.categoryPk),
           ("food", "coffee"));
       expect(
-          (await suggester()).suggest(
-              await addMovement("b", -5, name: "TPA-WORKSHOPS")),
+          (await suggester())
+              .suggest(await addMovement("b", -5, name: "TPA-WORKSHOPS")),
           isNull);
     });
   });

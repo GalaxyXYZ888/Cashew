@@ -227,6 +227,17 @@ class _EditHomePageState extends State<EditHomePage> {
               await openNetWorthSettings(context);
             },
           ),
+          "incoming": EditHomePageItem(
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.move_to_inbox_outlined
+                : Icons.move_to_inbox_rounded,
+            name: "Incoming",
+            isEnabled: isHomeScreenSectionEnabled(context, "showIncoming"),
+            onSwitched: (value) {
+              switchHomeScreenSection(context, "showIncoming", value);
+            },
+            extraWidgetsBelow: [],
+          ),
           "spendingGraph": EditHomePageItem(
             icon: appStateSettings["outlinedIcons"]
                 ? Icons.insights_outlined

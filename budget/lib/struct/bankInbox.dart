@@ -154,8 +154,7 @@ class CategorySuggester {
       ? otherWallet.name + " → " + wallet.name
       : wallet.name + " → " + otherWallet.name;
   final String note = transferNote + "\n" + route;
-  final String categoryFk =
-      category?.categoryPk ?? balanceCorrectionCategoryPk;
+  final String categoryFk = category?.categoryPk ?? balanceCorrectionCategoryPk;
   final Transaction otherSide = Transaction(
     transactionPk: uuid.v4(),
     name: entry.name,
@@ -203,8 +202,8 @@ extension BankInbox on FinanceDatabase {
           bankAccounts.bankAccountPk.equalsExp(bankMovements.bankAccountFk)),
       leftOuterJoin(transactions,
           transactions.transactionPk.equalsExp(bankMovements.transactionFk)),
-      leftOuterJoin(categories,
-          categories.categoryPk.equalsExp(transactions.categoryFk)),
+      leftOuterJoin(
+          categories, categories.categoryPk.equalsExp(transactions.categoryFk)),
       leftOuterJoin(subCategories,
           subCategories.categoryPk.equalsExp(transactions.subCategoryFk)),
       leftOuterJoin(
@@ -238,6 +237,14 @@ extension BankInbox on FinanceDatabase {
         .watchSingle()
         .map((row) => row.read(count) ?? 0);
   }
+
+  Future<bool> isMovementWaiting(BankMovement movement) async =>
+      (await (select(bankMovements)
+                ..where(
+                    (m) => m.bankMovementPk.equals(movement.bankMovementPk)))
+              .getSingleOrNull())
+          ?.status ==
+      BankMovementStatus.pending;
 
   Stream<List<BankAccount>> watchBankAccounts() => select(bankAccounts).watch();
 
@@ -351,7 +358,8 @@ WHERE m.status = 0
   Future<void> restoreBankMovement(BankMovementEntry entry) async {
     if (entry.canRestore == false) return;
     await (update(bankMovements)
-          ..where((m) => m.bankMovementPk.equals(entry.movement.bankMovementPk)))
+          ..where(
+              (m) => m.bankMovementPk.equals(entry.movement.bankMovementPk)))
         .write(BankMovementsCompanion(
       status: Value(BankMovementStatus.pending),
       transactionFk: Value(null),

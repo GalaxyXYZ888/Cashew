@@ -4,6 +4,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/homePage/homePageHeatmap.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
+import 'package:budget/pages/homePage/homePageIncoming.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/homePage/homePageObjectives.dart';
 import 'package:budget/pages/homePage/homePagePieChart.dart';
@@ -200,6 +201,9 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
               : null,
       "netWorth": isHomeScreenSectionEnabled(context, "showNetWorth")
           ? HomePageNetWorth()
+          : null,
+      "incoming": isHomeScreenSectionEnabled(context, "showIncoming")
+          ? HomePageIncoming()
           : null,
       "objectives": isHomeScreenSectionEnabled(context, "showObjectives")
           ? HomePageObjectives(objectiveType: ObjectiveType.goal)

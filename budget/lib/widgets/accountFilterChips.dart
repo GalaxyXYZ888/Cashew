@@ -31,18 +31,20 @@ class AccountFilterChips extends StatelessWidget {
       getLabel: (wallet) => wallet?.name ?? "all".tr(),
       getCustomBorderColor: (wallet) => wallet == null
           ? null
-          : dynamicPastel(
-              context,
-              lightenPastel(
-                HexColor(wallet.colour,
-                    defaultColor: Theme.of(context).colorScheme.primary),
-                amount: 0.3,
-              ),
-              amount: 0.4,
-            ),
+          : chipBorderColor(context, wallet.colour),
     );
   }
 }
+
+// The border of a chip in the colour of its account or category
+Color chipBorderColor(BuildContext context, String? colour) => dynamicPastel(
+      context,
+      lightenPastel(
+        HexColor(colour, defaultColor: Theme.of(context).colorScheme.primary),
+        amount: 0.3,
+      ),
+      amount: 0.4,
+    );
 
 // Tapping "all" (null), or the only selected account again, shows every account
 List<String> walletFilterAfterTap(List<String> selected, String? tapped) {

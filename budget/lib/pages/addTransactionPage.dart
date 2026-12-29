@@ -8,7 +8,9 @@ import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
+import 'package:budget/struct/bankInbox.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/widgets/movementSheet.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/upcomingTransactionsFunctions.dart';
@@ -98,6 +100,7 @@ class AddTransactionPage extends StatefulWidget {
     this.selectedNotes,
     this.startInitialAddTransactionSequence = true,
     this.transferBalancePopup = false,
+    this.bankMovement,
     required this.routesToPopAfterDelete,
   }) : super(key: key);
 
@@ -118,6 +121,9 @@ class AddTransactionPage extends StatefulWidget {
   final String? selectedNotes;
   final bool startInitialAddTransactionSequence;
   final bool transferBalancePopup;
+  // When set, saving approves this movement. The bank decides the amount, the
+  // direction and the account, so those can't be changed here
+  final BankMovement? bankMovement;
 
   @override
   _AddTransactionPageState createState() => _AddTransactionPageState();
@@ -215,7 +221,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     return;
   }
 
+  bool get isFromBank => widget.bankMovement != null;
+
   void setSelectedAmount(double amount, String amountCalculation) {
+    if (isFromBank) return;
     if (amount == double.infinity ||
         amount == double.negativeInfinity ||
         amount.isNaN) {
@@ -349,6 +358,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   void setSelectedIncome(bool value, {bool initiallySetting = false}) {
+    if (isFromBank) return;
     setState(() {
       selectedIncome = value;
       initiallySettingSelectedIncome = initiallySetting;
@@ -365,6 +375,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   void setSelectedWalletPk(String selectedWalletPkPassed) {
+    if (isFromBank) return;
     setState(() {
       selectedWalletPk = selectedWalletPkPassed;
     });
@@ -456,7 +467,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     }
     try {
       print("Added transaction");
+      // The names of the bank have codes, they would only fill up the titles
       if (selectedTitle != null &&
+          isFromBank == false &&
           selectedCategory != null &&
           selectedTitle != "") {
         // if (selectedSubCategory != null) {
@@ -479,13 +492,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
         // The category of a linked transfer is always the same on both sides,
         // so there is no need to ask
-        final bool isLinked =
-            closelyRelatedTransferCorrectionTransaction != null &&
-                (closelyRelatedTransferCorrectionTransaction
-                            .pairedTransactionFk ==
-                        widget.transaction!.transactionPk ||
-                    closelyRelatedTransferCorrectionTransaction.transactionPk ==
-                        widget.transaction!.pairedTransactionFk);
+        final bool isLinked = closelyRelatedTransferCorrectionTransaction !=
+                null &&
+            (closelyRelatedTransferCorrectionTransaction.pairedTransactionFk ==
+                    widget.transaction!.transactionPk ||
+                closelyRelatedTransferCorrectionTransaction.transactionPk ==
+                    widget.transaction!.pairedTransactionFk);
         final Transaction originalTransaction =
             await addDefaultMissingValues(widget.transaction!);
 
@@ -564,6 +576,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             );
           }
         }
+      }
+
+      if (isFromBank) {
+        flashTransaction(await database.approveBankMovement(
+            widget.bankMovement!, createdTransaction, selectedWalletPk));
+        return true;
       }
 
       final int? rowId = await database.createOrUpdateTransaction(
@@ -957,6 +975,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   selectAmountPopup({VoidCallback? next, String? nextLabel}) async {
+    if (isFromBank) {
+      openSnackbar(SnackbarMessage(
+        title: "From the bank",
+        description: "The amount, direction and account can't be changed here.",
+        icon: Icons.lock_rounded,
+      ));
+      return;
+    }
     await openBottomSheet(
       context,
       fullSnap: true,
@@ -1007,6 +1033,18 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   //     });
   //   }
   // }
+
+  Future turnIntoTransfer() async {
+    final TransactionWallet? wallet = getSelectedWallet(listen: false);
+    if (wallet == null) return;
+    final dynamic result = await openBottomSheet(
+      context,
+      fullSnap: true,
+      // With the changes that were not saved yet
+      TurnIntoTransferSheet(entry: createTransaction(), wallet: wallet),
+    );
+    if (result == true) popRoute(context);
+  }
 
   Future openTransferBalancePopup() async {
     bool? initialIsNegative;
@@ -1136,78 +1174,80 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               enableDoubleColumn(context) == false
                   ? SizedBox(height: 5)
                   : SizedBox.shrink(),
-              HorizontalBreakAbove(
-                enabled: enableDoubleColumn(context),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 5),
-                  child: SelectChips(
-                    allowMultipleSelected: false,
-                    wrapped: enableDoubleColumn(context),
-                    onLongPress: (item) {
-                      openSelectSpecialTransactionTypeInfo();
-                    },
-                    extraWidgetBefore: Transform.scale(
-                      scale: 1.3,
-                      child: IconButton(
-                        padding: EdgeInsetsDirectional.zero,
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(
-                          appStateSettings["outlinedIcons"]
-                              ? Icons.info_outlined
-                              : Icons.info_outline_rounded,
-                          size: 19,
+              // What the bank sends is already paid
+              if (isFromBank == false)
+                HorizontalBreakAbove(
+                  enabled: enableDoubleColumn(context),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 5),
+                    child: SelectChips(
+                      allowMultipleSelected: false,
+                      wrapped: enableDoubleColumn(context),
+                      onLongPress: (item) {
+                        openSelectSpecialTransactionTypeInfo();
+                      },
+                      extraWidgetBefore: Transform.scale(
+                        scale: 1.3,
+                        child: IconButton(
+                          padding: EdgeInsetsDirectional.zero,
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            appStateSettings["outlinedIcons"]
+                                ? Icons.info_outlined
+                                : Icons.info_outline_rounded,
+                            size: 19,
+                          ),
+                          onPressed: openSelectSpecialTransactionTypeInfo,
                         ),
-                        onPressed: openSelectSpecialTransactionTypeInfo,
                       ),
+                      items:
+                          getTransactionSpecialTypesToShowGivenInitialTypeWhenAddingTransaction(
+                              widget.selectedType, isAddedToLoanObjective),
+                      getLabel: (item) {
+                        if (item is TransactionSpecialType || item == null) {
+                          return transactionTypeDisplayToEnum[item]
+                                  ?.toString()
+                                  .toLowerCase()
+                                  .tr() ??
+                              "";
+                        } else {
+                          return "installments".tr();
+                        }
+                      },
+                      onSelected: (item) async {
+                        if (item == "installments") {
+                          openPopup(
+                            context,
+                            title: "track-installments".tr(),
+                            description: "track-installments-description".tr(),
+                            icon: navBarIconsData["goals"]!.iconData,
+                            onSubmit: () async {
+                              popRoute(context);
+                              dynamic result = await startCreatingInstallment(
+                                  context: context);
+                              if (result == true) popRoute(context);
+                            },
+                            onSubmitLabel: "ok".tr(),
+                            onCancel: () {
+                              popRoute(context);
+                            },
+                            onCancelLabel: "cancel".tr(),
+                          );
+                        } else if (item is TransactionSpecialType ||
+                            item == null) {
+                          setSelectedType(transactionTypeDisplayToEnum[item]);
+                        }
+                      },
+                      getSelected: (item) {
+                        if (item is TransactionSpecialType || item == null) {
+                          return selectedType == item;
+                        } else {
+                          return false;
+                        }
+                      },
                     ),
-                    items:
-                        getTransactionSpecialTypesToShowGivenInitialTypeWhenAddingTransaction(
-                            widget.selectedType, isAddedToLoanObjective),
-                    getLabel: (item) {
-                      if (item is TransactionSpecialType || item == null) {
-                        return transactionTypeDisplayToEnum[item]
-                                ?.toString()
-                                .toLowerCase()
-                                .tr() ??
-                            "";
-                      } else {
-                        return "installments".tr();
-                      }
-                    },
-                    onSelected: (item) async {
-                      if (item == "installments") {
-                        openPopup(
-                          context,
-                          title: "track-installments".tr(),
-                          description: "track-installments-description".tr(),
-                          icon: navBarIconsData["goals"]!.iconData,
-                          onSubmit: () async {
-                            popRoute(context);
-                            dynamic result = await startCreatingInstallment(
-                                context: context);
-                            if (result == true) popRoute(context);
-                          },
-                          onSubmitLabel: "ok".tr(),
-                          onCancel: () {
-                            popRoute(context);
-                          },
-                          onCancelLabel: "cancel".tr(),
-                        );
-                      } else if (item is TransactionSpecialType ||
-                          item == null) {
-                        setSelectedType(transactionTypeDisplayToEnum[item]);
-                      }
-                    },
-                    getSelected: (item) {
-                      if (item is TransactionSpecialType || item == null) {
-                        return selectedType == item;
-                      } else {
-                        return false;
-                      }
-                    },
                   ),
                 ),
-              ),
               AnimatedExpanded(
                 expand: selectedType == TransactionSpecialType.repetitive ||
                     selectedType == TransactionSpecialType.subscription,
@@ -1426,7 +1466,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   ),
                 ),
               // Wallet picker is in Select Amount... consider removing?
-              Provider.of<AllWallets>(context).list.length <= 1
+              Provider.of<AllWallets>(context).list.length <= 1 || isFromBank
                   ? SizedBox.shrink()
                   : HorizontalBreakAbove(
                       enabled: enableDoubleColumn(context),
@@ -1624,7 +1664,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                     widget.transaction != null),
                             child: Column(
                               children: [
-                                if (selectedType == null)
+                                if (selectedType == null && isFromBank == false)
                                   Padding(
                                     padding: const EdgeInsetsDirectional.only(
                                       start: 22,
@@ -1759,8 +1799,17 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       ),
     );
 
-    bool enableBalanceTransferTab = widget.transaction == null &&
-        Provider.of<AllWallets>(context).indexedByPk.keys.length > 1;
+    // A normal saved entry can still become a transfer
+    final bool canTurnIntoTransfer = widget.transaction != null &&
+        isTransfer == false &&
+        widget.transaction!.type == null &&
+        widget.transaction!.paid &&
+        selectedType == null &&
+        isAddedToLoanObjective == false;
+    bool enableBalanceTransferTab =
+        (widget.transaction == null || canTurnIntoTransfer) &&
+            isFromBank == false &&
+            Provider.of<AllWallets>(context).indexedByPk.keys.length > 1;
 
     Widget transactionAmountAndCategoryHeader = AnimatedContainer(
       curve: Curves.easeInOut,
@@ -1786,40 +1835,49 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 children: [
                   Flexible(
                     flex: 2,
-                    child: IncomeExpenseTabSelector(
-                      hasBorderRadius: false,
-                      onTabChanged: setSelectedIncome,
-                      initialTabIsIncome: selectedIncome,
-                      syncWithInitial: true,
-                      color: categoryColor,
-                      unselectedColor: Colors.black.withOpacity(0.2),
-                      unselectedLabelColor: Colors.white.withOpacity(0.3),
-                      incomeLabel: isAddedToLoanObjective
-                          ? "collected".tr()
-                          : selectedType == TransactionSpecialType.debt ||
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: isFromBank ? selectAmountPopup : null,
+                      child: AbsorbPointer(
+                        absorbing: isFromBank,
+                        child: IncomeExpenseTabSelector(
+                          hasBorderRadius: false,
+                          onTabChanged: setSelectedIncome,
+                          initialTabIsIncome: selectedIncome,
+                          syncWithInitial: true,
+                          color: categoryColor,
+                          unselectedColor: Colors.black.withOpacity(0.2),
+                          unselectedLabelColor: Colors.white.withOpacity(0.3),
+                          incomeLabel: isAddedToLoanObjective
+                              ? "collected".tr()
+                              : selectedType == TransactionSpecialType.debt ||
+                                      selectedType ==
+                                          TransactionSpecialType.credit
+                                  ? "borrowed".tr()
+                                  : isTransfer
+                                      ? "transfer-in".tr()
+                                      : null,
+                          incomeIconColor: isAddedToLoanObjective ||
+                                  selectedType == TransactionSpecialType.debt ||
                                   selectedType == TransactionSpecialType.credit
-                              ? "borrowed".tr()
-                              : isTransfer
-                                  ? "transfer-in".tr()
-                                  : null,
-                      incomeIconColor: isAddedToLoanObjective ||
-                              selectedType == TransactionSpecialType.debt ||
-                              selectedType == TransactionSpecialType.credit
-                          ? getColor(context, "unPaidOverdue")
-                          : null,
-                      expenseLabel: isAddedToLoanObjective
-                          ? "paid".tr()
-                          : selectedType == TransactionSpecialType.debt ||
+                              ? getColor(context, "unPaidOverdue")
+                              : null,
+                          expenseLabel: isAddedToLoanObjective
+                              ? "paid".tr()
+                              : selectedType == TransactionSpecialType.debt ||
+                                      selectedType ==
+                                          TransactionSpecialType.credit
+                                  ? "lent".tr()
+                                  : isTransfer
+                                      ? "transfer-out".tr()
+                                      : null,
+                          expenseIconColor: isAddedToLoanObjective ||
+                                  selectedType == TransactionSpecialType.debt ||
                                   selectedType == TransactionSpecialType.credit
-                              ? "lent".tr()
-                              : isTransfer
-                                  ? "transfer-out".tr()
-                                  : null,
-                      expenseIconColor: isAddedToLoanObjective ||
-                              selectedType == TransactionSpecialType.debt ||
-                              selectedType == TransactionSpecialType.credit
-                          ? getColor(context, "unPaidUpcoming")
-                          : null,
+                              ? getColor(context, "unPaidUpcoming")
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
                   if (appStateSettings["showTransactionsBalanceTransferTab"] ==
@@ -1833,7 +1891,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                             child: Tappable(
                               color: Colors.black.withOpacity(0.2),
                               onTap: () async {
-                                openTransferBalancePopup();
+                                if (canTurnIntoTransfer)
+                                  turnIntoTransfer();
+                                else
+                                  openTransferBalancePopup();
                               },
                               child: ExpenseIncomeSelectorLabel(
                                 selectedIncome: false,
@@ -2069,7 +2130,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         title: widget.transaction == null
             ? isAddedToLoanObjective
                 ? "add-record".tr()
-                : "add-transaction".tr()
+                : isFromBank
+                    ? "Approve Transaction"
+                    : "add-transaction".tr()
             : isAddedToLoanObjective
                 ? "edit-record".tr()
                 : "edit-transaction".tr(),
@@ -2152,7 +2215,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               hasBottomExtraSafeArea: true,
                               label: widget.transaction != null
                                   ? "save-changes".tr()
-                                  : textAddTransaction ?? "",
+                                  : isFromBank
+                                      ? "Approve"
+                                      : textAddTransaction ?? "",
                               onTap: () async {
                                 bool result = await addTransaction();
                                 if (result) popRoute(context);
@@ -4312,7 +4377,6 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
   bool notesInputFocused = false;
   late List<String> extractedLinks =
       extractLinks(widget.noteInputController.text);
-
 
   void removeLinkFromNote(String link) {
     String originalText = widget.noteInputController.text;

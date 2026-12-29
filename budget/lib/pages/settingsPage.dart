@@ -1,6 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/incomingPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
@@ -183,6 +184,16 @@ class MorePages extends StatelessWidget {
               //     ),
               //   ),
               // ),
+              Expanded(
+                child: SettingsContainerOpenPage(
+                  openPage: IncomingPage(),
+                  title: "Incoming",
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.move_to_inbox_outlined
+                      : Icons.move_to_inbox_rounded,
+                  isOutlined: true,
+                ),
+              ),
               Expanded(
                 child: SettingsContainerOpenPage(
                   openPage: AboutPage(),
