@@ -113,6 +113,7 @@ class TransactionEntry extends StatelessWidget {
     this.showExcludedBudgetTag,
     this.enableFutureTransactionsDivider = false,
     this.aboveWidget,
+    this.contents,
   }) : super(key: key);
 
   final Widget openPage;
@@ -137,6 +138,8 @@ class TransactionEntry extends StatelessWidget {
   final bool Function(Transaction transaction)? showExcludedBudgetTag;
   final bool enableFutureTransactionsDivider;
   final Widget? aboveWidget;
+  // Shown in place of the icon, title, tags and amount
+  final Widget? contents;
 
   final double fabSize = 50;
 
@@ -157,113 +160,6 @@ class TransactionEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Work in progress: Group transfers together into one transaction entry
-    // if (widget.disableGrouping == false &&
-    //     widget.transactionAfter?.pairedTransactionFk ==
-    //         widget.transaction.transactionPk) {
-    //   return Row(
-    //     children: [
-    //       Expanded(
-    //         child: Tappable(
-    //           onTap: () {
-    //             setState(() {
-    //               expanded = !expanded;
-    //             });
-    //           },
-    //           child: Column(
-    //             children: [
-    //               Row(
-    //                 children: [
-    //                   Icon(
-    //                     appStateSettings["outlinedIcons"]
-    //                         ? Icons.compare_arrows_outlined
-    //                         : Icons.compare_arrows_rounded,
-    //                     color: Theme.of(context).colorScheme.secondary,
-    //                   ),
-    //                   Padding(
-    //                     padding: const EdgeInsetsDirectional.only(start: 10),
-    //                     child: TextFont(
-    //                       text: "Transfer",
-    //                       fontSize: 16,
-    //                     ),
-    //                   ),
-    //                   Icon(appStateSettings["outlinedIcons"]
-    //                       ? Icons.arrow_drop_down_outlined
-    //                       : Icons.arrow_drop_down_rounded),
-    //                 ],
-    //               ),
-    //               AnimatedExpanded(
-    //                 axis: Axis.vertical,
-    //                 expand: expanded,
-    //                 child: Column(
-    //                   children: [
-    //                     TransactionEntry(
-    //                       openPage: widget.openPage,
-    //                       transaction: widget.transaction,
-    //                       listID: widget.listID,
-    //                       category: widget.category,
-    //                       subCategory: widget.subCategory,
-    //                       budget: widget.budget,
-    //                       objective: widget.objective,
-    //                       onSelected: widget.onSelected,
-    //                       containerColor: widget.containerColor,
-    //                       useHorizontalPaddingConstrained:
-    //                           widget.useHorizontalPaddingConstrained,
-    //                       categoryTintColor: widget.categoryTintColor,
-    //                       transactionBefore: widget.transactionBefore,
-    //                       transactionAfter: widget.transactionAfter,
-    //                       allowSelect: widget.allowSelect,
-    //                       highlightActionButton: widget.highlightActionButton,
-    //                       showObjectivePercentage:
-    //                           widget.showObjectivePercentage,
-    //                       customPadding: widget.customPadding,
-    //                       allowOpenIntoObjectiveLoanPage:
-    //                           widget.allowOpenIntoObjectiveLoanPage,
-    //                       disableGrouping: true,
-    //                     ),
-    //                     if (widget.transactionAfter != null)
-    //                       TransactionEntry(
-    //                         openPage: widget.openPage,
-    //                         transaction: widget.transactionAfter!,
-    //                         listID: widget.listID,
-    //                         category: widget.category,
-    //                         subCategory: widget.subCategory,
-    //                         budget: widget.budget,
-    //                         objective: widget.objective,
-    //                         onSelected: widget.onSelected,
-    //                         containerColor: widget.containerColor,
-    //                         useHorizontalPaddingConstrained:
-    //                             widget.useHorizontalPaddingConstrained,
-    //                         categoryTintColor: widget.categoryTintColor,
-    //                         transactionBefore: widget.transactionBefore,
-    //                         transactionAfter: widget.transactionAfter,
-    //                         allowSelect: widget.allowSelect,
-    //                         highlightActionButton: widget.highlightActionButton,
-    //                         showObjectivePercentage:
-    //                             widget.showObjectivePercentage,
-    //                         customPadding: widget.customPadding,
-    //                         allowOpenIntoObjectiveLoanPage:
-    //                             widget.allowOpenIntoObjectiveLoanPage,
-    //                         disableGrouping: true,
-    //                       ),
-    //                   ],
-    //                 ),
-    //               ),
-    //             ],
-    //           ),
-    //         ),
-    //       ),
-    //     ],
-    //   );
-    // } else if (widget.disableGrouping == false &&
-    //     widget.transaction.pairedTransactionFk != null &&
-    //     (widget.transactionBefore?.transactionPk ==
-    //             widget.transaction.pairedTransactionFk ||
-    //         widget.transactionAfter?.transactionPk ==
-    //             widget.transaction.pairedTransactionFk)) {
-    //   return SizedBox.shrink();
-    // }
-
     bool enableSelectionCheckmark = getPlatform() == PlatformOS.isIOS ||
         (kIsWeb && getIsFullScreen(context));
     if (globalSelectedID.value[listID ?? "0"] == null) {
@@ -724,12 +620,13 @@ class TransactionEntry extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              child: transactionContents(
-                                openContainer: openContainer,
-                                selected: selected,
-                                areTransactionsBeingSelected:
-                                    areTransactionsBeingSelected,
-                              ),
+                              child: contents ??
+                                  transactionContents(
+                                    openContainer: openContainer,
+                                    selected: selected,
+                                    areTransactionsBeingSelected:
+                                        areTransactionsBeingSelected,
+                                  ),
                             ),
                           ),
                         );

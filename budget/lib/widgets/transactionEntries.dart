@@ -12,6 +12,7 @@ import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/incomeAmountArrow.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
+import 'package:budget/widgets/transactionEntry/transferEntry.dart';
 import 'package:budget/widgets/viewAllTransactionsButton.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/struct/settings.dart';
@@ -138,16 +139,48 @@ class _TransactionEntriesState extends State<TransactionEntries> {
           : true;
 
   Widget createTransactionEntry(
-    List<TransactionWithCategory> transactionListForDay,
-    TransactionWithCategory item,
+    List<TransactionListItem> itemsForDay,
+    TransactionListItem listItem,
     int index,
     bool enableFutureTransactionsDivider,
   ) {
+    if (listItem.isTransfer) {
+      return TransferEntry(
+        key: ValueKey(listItem.id),
+        outgoing: listItem.transaction,
+        incoming: listItem.incoming!,
+        openPage: (transaction) => AddTransactionPage(
+          transaction: transaction,
+          routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+        ),
+        listID: widget.listID,
+        onSelected: (Transaction transaction, bool selected) {
+          widget.onSelected?.call(transaction, selected);
+        },
+        containerColor: widget.transactionBackgroundColor,
+        categoryTintColor: widget.categoryTintColor,
+        useHorizontalPaddingConstrained: widget.useHorizontalPaddingConstrained,
+        allowSelect: widget.allowSelect,
+        showObjectivePercentage: widget.showObjectivePercentage,
+        allowOpenIntoObjectiveLoanPage: widget.allowOpenIntoObjectiveLoanPage,
+        showExcludedBudgetTag: widget.showExcludedBudgetTag,
+        enableFutureTransactionsDivider: enableFutureTransactionsDivider,
+      );
+    }
+    // Selected entries that touch each other are drawn as one block. A transfer
+    // is narrower, so it doesn't join the entries around it
+    Transaction? neighbour(int index) {
+      final TransactionListItem? item =
+          nullIfIndexOutOfRange(itemsForDay, index);
+      return item == null || item.isTransfer
+          ? null
+          : item.transaction.transaction;
+    }
+
+    final TransactionWithCategory item = listItem.transaction;
     return TransactionEntry(
-      transactionBefore:
-          nullIfIndexOutOfRange(transactionListForDay, index - 1)?.transaction,
-      transactionAfter:
-          nullIfIndexOutOfRange(transactionListForDay, index + 1)?.transaction,
+      transactionBefore: neighbour(index - 1),
+      transactionAfter: neighbour(index + 1),
       categoryTintColor: widget.categoryTintColor,
       useHorizontalPaddingConstrained: widget.useHorizontalPaddingConstrained,
       containerColor: widget.transactionBackgroundColor,
@@ -341,6 +374,8 @@ class _TransactionEntriesState extends State<TransactionEntries> {
             if (nextTransactionDate == null ||
                 nextTransactionDate != currentTransactionDate) {
               if (transactionListForDay.length > 0) {
+                final List<TransactionListItem> itemsForDay =
+                    groupTransfers(transactionListForDay);
                 int daysDifference = DateTime.now()
                     .justDay()
                     .difference(currentTransactionDate)
@@ -416,11 +451,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                       )
                       ..items = [
                         for (int index = 0;
-                            index < transactionListForDay.length;
+                            index < itemsForDay.length;
                             index++)
                           createTransactionEntry(
-                              transactionListForDay,
-                              transactionListForDay[index],
+                              itemsForDay,
+                              itemsForDay[index],
                               index,
                               enableFutureTransactionsDivider),
                       ],
@@ -431,13 +466,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                     widgetsOut.add(pastTransactionsDivider);
                   }
                   widgetsOut.add(dateDividerWidget);
-                  for (int index = 0;
-                      index < transactionListForDay.length;
-                      index++) {
+                  for (int index = 0; index < itemsForDay.length; index++) {
                     widgetsOut.add(
                       createTransactionEntry(
-                        transactionListForDay,
-                        transactionListForDay[index],
+                        itemsForDay,
+                        itemsForDay[index],
                         index,
                         enableFutureTransactionsDivider,
                       ),
@@ -445,9 +478,6 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                   }
                 } else if (widget.renderType ==
                     TransactionEntriesRenderType.implicitlyAnimatedSlivers) {
-                  List<TransactionWithCategory> transactionListForDayCopy = [
-                    ...transactionListForDay
-                  ];
                   if (pastTransactionsDivider != null)
                     widgetsOut.add(
                         SliverToBoxAdapter(child: pastTransactionsDivider));
@@ -462,25 +492,23 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                               : SizedBox.shrink()),
                       sticky: true,
                       sliver:
-                          SliverImplicitlyAnimatedList<TransactionWithCategory>(
+                          SliverImplicitlyAnimatedList<TransactionListItem>(
                         spawnIsolate: false,
-                        items: transactionListForDay,
-                        areItemsTheSame: (a, b) =>
-                            a.transaction.transactionPk ==
-                            b.transaction.transactionPk,
+                        items: itemsForDay,
+                        areItemsTheSame: (a, b) => a.id == b.id,
                         insertDuration: Duration(milliseconds: 500),
                         removeDuration: Duration(milliseconds: 500),
                         updateDuration: Duration(milliseconds: 500),
                         itemBuilder: (BuildContext context,
                             Animation<double> animation,
-                            TransactionWithCategory item,
+                            TransactionListItem item,
                             int index) {
                           return SizeFadeTransition(
                             sizeFraction: 0.7,
                             curve: Curves.easeInOut,
                             animation: animation,
                             child: createTransactionEntry(
-                                transactionListForDayCopy,
+                                itemsForDay,
                                 item,
                                 index,
                                 enableFutureTransactionsDivider),
@@ -497,10 +525,9 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                   if (pastTransactionsDivider != null)
                     widgetsOut.add(pastTransactionsDivider);
                   widgetsOut.add(dateDividerWidget);
-                  for (int i = 0; i < transactionListForDay.length; i++) {
-                    TransactionWithCategory item = transactionListForDay[i];
-                    widgetsOut.add(createTransactionEntry(transactionListForDay,
-                        item, i, enableFutureTransactionsDivider));
+                  for (int i = 0; i < itemsForDay.length; i++) {
+                    widgetsOut.add(createTransactionEntry(itemsForDay,
+                        itemsForDay[i], i, enableFutureTransactionsDivider));
                   }
                 }
 

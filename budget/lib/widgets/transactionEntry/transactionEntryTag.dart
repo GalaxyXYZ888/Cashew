@@ -20,6 +20,7 @@ class TransactionEntryTag extends StatelessWidget {
     this.objective,
     this.objectiveLoan,
     this.showExcludedBudgetTag,
+    this.isTransferSide = false,
     super.key,
   });
   final Transaction transaction;
@@ -29,6 +30,9 @@ class TransactionEntryTag extends StatelessWidget {
   final Objective? objective;
   final Objective? objectiveLoan;
   final bool Function(Transaction transaction)? showExcludedBudgetTag;
+  // Always shows the account, leaves out the subcategory (it's next to the
+  // title) and is only as wide as needed
+  final bool isTransferSide;
 
   @override
   Widget build(BuildContext context) {
@@ -51,9 +55,10 @@ class TransactionEntryTag extends StatelessWidget {
         child: LayoutBuilder(builder: (context, constraints) {
           double maxWidth = constraints.maxWidth;
           List<bool> tagsToShow = [
-            appStateSettings["showAccountLabelTagInTransactionEntry"] ==
-                true, //0
-            transaction.subCategoryFk != null, //1
+            isTransferSide ||
+                appStateSettings["showAccountLabelTagInTransactionEntry"] ==
+                    true, //0
+            transaction.subCategoryFk != null && isTransferSide == false, //1
             transaction.sharedReferenceBudgetPk != null, //2
             transaction.objectiveLoanFk != null, //3
             transaction.objectiveFk != null, //4
@@ -181,6 +186,8 @@ class TransactionEntryTag extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisSize:
+                    isTransferSide ? MainAxisSize.min : MainAxisSize.max,
                 children: [
                   for (int i = 0; i < tags.length; i++)
                     if (tagsToShow[i]) Flexible(child: tags[i])
