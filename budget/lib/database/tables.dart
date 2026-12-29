@@ -24,7 +24,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 49;
+int schemaVersionGlobal = 50;
 
 // Marks a database as made by this fork, see ForkInfo
 const String forkMarkerName = "cashew-galaxy";
@@ -640,6 +640,64 @@ class TransactionWithCategory {
   });
 }
 
+// A bank account that sends its movements to the inbox. Never store the key or
+// the session here: this file goes into the backups
+@DataClassName('BankAccount')
+class BankAccounts extends Table {
+  TextColumn get bankAccountPk => text().clientDefault(() => uuid.v4())();
+  // The account of the app its movements belong to
+  TextColumn get walletFk => text().references(Wallets, #walletPk)();
+  // Stays the same after reconnecting, the uid can change
+  TextColumn get identificationHash => text()();
+  TextColumn get uid => text().nullable()();
+  TextColumn get bankName => text()();
+  TextColumn get country => text()();
+  DateTimeColumn get startDate => dateTime()();
+  DateTimeColumn get consentExpiry => dateTime().nullable()();
+  DateTimeColumn get lastSync => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {bankAccountPk};
+}
+
+enum BankMovementStatus { pending, approved, ignored }
+
+// A movement as the bank sent it. It only counts once there is a transaction
+// for it. Kept apart from the transactions, so no total can include it by accident
+@DataClassName('BankMovement')
+class BankMovements extends Table {
+  TextColumn get bankMovementPk => text().clientDefault(() => uuid.v4())();
+  TextColumn get bankAccountFk =>
+      text().references(BankAccounts, #bankAccountPk)();
+  // Recognizes a movement that was fetched before
+  TextColumn get dedupeKey => text()();
+  TextColumn get rawName => text()();
+  TextColumn get rawJson => text()();
+  // Negative when it left the account
+  RealColumn get amount => real()();
+  TextColumn get currency => text()();
+  DateTimeColumn get bookingDate => dateTime()();
+  DateTimeColumn get valueDate => dateTime().nullable()();
+  // The timestamp in the reference of the bank. Not the time of the purchase
+  DateTimeColumn get referenceDate => dateTime().nullable()();
+  IntColumn get status => intEnum<BankMovementStatus>()
+      .withDefault(const Constant(0))(); // pending
+  // Not a real reference, because it stays when the transaction is deleted
+  TextColumn get transactionFk => text().nullable()();
+  // Approved by linking it to a transaction that was already there
+  BoolColumn get isLinkedToExisting =>
+      boolean().withDefault(const Constant(false))();
+  DateTimeColumn get dateHandled => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {bankMovementPk};
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {bankAccountFk, dedupeKey}
+      ];
+}
+
 class TransactionActivityLog {
   final DateTime dateTime;
   final Transaction? transaction;
@@ -772,6 +830,8 @@ class CategoryWithTotal {
   DeleteLogs,
   Objectives,
   ForkInfo,
+  BankAccounts,
+  BankMovements,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1272,6 +1332,10 @@ class FinanceDatabase extends _$FinanceDatabase {
                   "ALTER TABLE transactions DROP COLUMN count_in_totals");
               await customStatement(linkOldTransferSides);
               await customStatement(shareTransferCategories);
+            },
+            from49To50: (m, schema) async {
+              await m.createTable(schema.bankAccounts);
+              await m.createTable(schema.bankMovements);
             },
           ),
         );
@@ -5225,6 +5289,8 @@ class FinanceDatabase extends _$FinanceDatabase {
       setPrimaryWallet("0");
     }
     await database.deleteWalletsTransactions(walletPk);
+    // Another account can become "0" below and must not get its movements
+    await moveBankAccounts(walletPk, "");
     await database.shiftWallets(-1, order);
     await createDeleteLog(DeleteLogType.TransactionWallet, walletPk);
     await (delete(wallets)..where((w) => w.walletPk.equals(walletPk))).go();
@@ -5294,7 +5360,14 @@ class FinanceDatabase extends _$FinanceDatabase {
       ));
     }
     await updateBatchTransactionsOnly(allTransactionsToUpdate);
+    await moveBankAccounts(walletPk, toWalletPk);
     return true;
+  }
+
+  // The bank account goes along when its account is merged into another one
+  Future<int> moveBankAccounts(String walletPk, String toWalletPk) {
+    return (update(bankAccounts)..where((b) => b.walletFk.equals(walletPk)))
+        .write(BankAccountsCompanion(walletFk: Value(toWalletPk)));
   }
 
   Future updateDateTimeCreatedOfTransactions(

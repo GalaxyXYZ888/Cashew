@@ -6782,6 +6782,1158 @@ class ForkInfoCompanion extends UpdateCompanion<ForkInfoEntry> {
   }
 }
 
+class $BankAccountsTable extends BankAccounts
+    with TableInfo<$BankAccountsTable, BankAccount> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BankAccountsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bankAccountPkMeta =
+      const VerificationMeta('bankAccountPk');
+  @override
+  late final GeneratedColumn<String> bankAccountPk = GeneratedColumn<String>(
+      'bank_account_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => uuid.v4());
+  static const VerificationMeta _walletFkMeta =
+      const VerificationMeta('walletFk');
+  @override
+  late final GeneratedColumn<String> walletFk = GeneratedColumn<String>(
+      'wallet_fk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES wallets (wallet_pk)'));
+  static const VerificationMeta _identificationHashMeta =
+      const VerificationMeta('identificationHash');
+  @override
+  late final GeneratedColumn<String> identificationHash =
+      GeneratedColumn<String>('identification_hash', aliasedName, false,
+          type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _uidMeta = const VerificationMeta('uid');
+  @override
+  late final GeneratedColumn<String> uid = GeneratedColumn<String>(
+      'uid', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _bankNameMeta =
+      const VerificationMeta('bankName');
+  @override
+  late final GeneratedColumn<String> bankName = GeneratedColumn<String>(
+      'bank_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _countryMeta =
+      const VerificationMeta('country');
+  @override
+  late final GeneratedColumn<String> country = GeneratedColumn<String>(
+      'country', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _startDateMeta =
+      const VerificationMeta('startDate');
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+      'start_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _consentExpiryMeta =
+      const VerificationMeta('consentExpiry');
+  @override
+  late final GeneratedColumn<DateTime> consentExpiry =
+      GeneratedColumn<DateTime>('consent_expiry', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _lastSyncMeta =
+      const VerificationMeta('lastSync');
+  @override
+  late final GeneratedColumn<DateTime> lastSync = GeneratedColumn<DateTime>(
+      'last_sync', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        bankAccountPk,
+        walletFk,
+        identificationHash,
+        uid,
+        bankName,
+        country,
+        startDate,
+        consentExpiry,
+        lastSync
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bank_accounts';
+  @override
+  VerificationContext validateIntegrity(Insertable<BankAccount> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('bank_account_pk')) {
+      context.handle(
+          _bankAccountPkMeta,
+          bankAccountPk.isAcceptableOrUnknown(
+              data['bank_account_pk']!, _bankAccountPkMeta));
+    }
+    if (data.containsKey('wallet_fk')) {
+      context.handle(_walletFkMeta,
+          walletFk.isAcceptableOrUnknown(data['wallet_fk']!, _walletFkMeta));
+    } else if (isInserting) {
+      context.missing(_walletFkMeta);
+    }
+    if (data.containsKey('identification_hash')) {
+      context.handle(
+          _identificationHashMeta,
+          identificationHash.isAcceptableOrUnknown(
+              data['identification_hash']!, _identificationHashMeta));
+    } else if (isInserting) {
+      context.missing(_identificationHashMeta);
+    }
+    if (data.containsKey('uid')) {
+      context.handle(
+          _uidMeta, uid.isAcceptableOrUnknown(data['uid']!, _uidMeta));
+    }
+    if (data.containsKey('bank_name')) {
+      context.handle(_bankNameMeta,
+          bankName.isAcceptableOrUnknown(data['bank_name']!, _bankNameMeta));
+    } else if (isInserting) {
+      context.missing(_bankNameMeta);
+    }
+    if (data.containsKey('country')) {
+      context.handle(_countryMeta,
+          country.isAcceptableOrUnknown(data['country']!, _countryMeta));
+    } else if (isInserting) {
+      context.missing(_countryMeta);
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(_startDateMeta,
+          startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta));
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('consent_expiry')) {
+      context.handle(
+          _consentExpiryMeta,
+          consentExpiry.isAcceptableOrUnknown(
+              data['consent_expiry']!, _consentExpiryMeta));
+    }
+    if (data.containsKey('last_sync')) {
+      context.handle(_lastSyncMeta,
+          lastSync.isAcceptableOrUnknown(data['last_sync']!, _lastSyncMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bankAccountPk};
+  @override
+  BankAccount map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BankAccount(
+      bankAccountPk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}bank_account_pk'])!,
+      walletFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fk'])!,
+      identificationHash: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}identification_hash'])!,
+      uid: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}uid']),
+      bankName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}bank_name'])!,
+      country: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}country'])!,
+      startDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}start_date'])!,
+      consentExpiry: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}consent_expiry']),
+      lastSync: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}last_sync']),
+    );
+  }
+
+  @override
+  $BankAccountsTable createAlias(String alias) {
+    return $BankAccountsTable(attachedDatabase, alias);
+  }
+}
+
+class BankAccount extends DataClass implements Insertable<BankAccount> {
+  final String bankAccountPk;
+  final String walletFk;
+  final String identificationHash;
+  final String? uid;
+  final String bankName;
+  final String country;
+  final DateTime startDate;
+  final DateTime? consentExpiry;
+  final DateTime? lastSync;
+  const BankAccount(
+      {required this.bankAccountPk,
+      required this.walletFk,
+      required this.identificationHash,
+      this.uid,
+      required this.bankName,
+      required this.country,
+      required this.startDate,
+      this.consentExpiry,
+      this.lastSync});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['bank_account_pk'] = Variable<String>(bankAccountPk);
+    map['wallet_fk'] = Variable<String>(walletFk);
+    map['identification_hash'] = Variable<String>(identificationHash);
+    if (!nullToAbsent || uid != null) {
+      map['uid'] = Variable<String>(uid);
+    }
+    map['bank_name'] = Variable<String>(bankName);
+    map['country'] = Variable<String>(country);
+    map['start_date'] = Variable<DateTime>(startDate);
+    if (!nullToAbsent || consentExpiry != null) {
+      map['consent_expiry'] = Variable<DateTime>(consentExpiry);
+    }
+    if (!nullToAbsent || lastSync != null) {
+      map['last_sync'] = Variable<DateTime>(lastSync);
+    }
+    return map;
+  }
+
+  BankAccountsCompanion toCompanion(bool nullToAbsent) {
+    return BankAccountsCompanion(
+      bankAccountPk: Value(bankAccountPk),
+      walletFk: Value(walletFk),
+      identificationHash: Value(identificationHash),
+      uid: uid == null && nullToAbsent ? const Value.absent() : Value(uid),
+      bankName: Value(bankName),
+      country: Value(country),
+      startDate: Value(startDate),
+      consentExpiry: consentExpiry == null && nullToAbsent
+          ? const Value.absent()
+          : Value(consentExpiry),
+      lastSync: lastSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSync),
+    );
+  }
+
+  factory BankAccount.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BankAccount(
+      bankAccountPk: serializer.fromJson<String>(json['bankAccountPk']),
+      walletFk: serializer.fromJson<String>(json['walletFk']),
+      identificationHash:
+          serializer.fromJson<String>(json['identificationHash']),
+      uid: serializer.fromJson<String?>(json['uid']),
+      bankName: serializer.fromJson<String>(json['bankName']),
+      country: serializer.fromJson<String>(json['country']),
+      startDate: serializer.fromJson<DateTime>(json['startDate']),
+      consentExpiry: serializer.fromJson<DateTime?>(json['consentExpiry']),
+      lastSync: serializer.fromJson<DateTime?>(json['lastSync']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bankAccountPk': serializer.toJson<String>(bankAccountPk),
+      'walletFk': serializer.toJson<String>(walletFk),
+      'identificationHash': serializer.toJson<String>(identificationHash),
+      'uid': serializer.toJson<String?>(uid),
+      'bankName': serializer.toJson<String>(bankName),
+      'country': serializer.toJson<String>(country),
+      'startDate': serializer.toJson<DateTime>(startDate),
+      'consentExpiry': serializer.toJson<DateTime?>(consentExpiry),
+      'lastSync': serializer.toJson<DateTime?>(lastSync),
+    };
+  }
+
+  BankAccount copyWith(
+          {String? bankAccountPk,
+          String? walletFk,
+          String? identificationHash,
+          Value<String?> uid = const Value.absent(),
+          String? bankName,
+          String? country,
+          DateTime? startDate,
+          Value<DateTime?> consentExpiry = const Value.absent(),
+          Value<DateTime?> lastSync = const Value.absent()}) =>
+      BankAccount(
+        bankAccountPk: bankAccountPk ?? this.bankAccountPk,
+        walletFk: walletFk ?? this.walletFk,
+        identificationHash: identificationHash ?? this.identificationHash,
+        uid: uid.present ? uid.value : this.uid,
+        bankName: bankName ?? this.bankName,
+        country: country ?? this.country,
+        startDate: startDate ?? this.startDate,
+        consentExpiry:
+            consentExpiry.present ? consentExpiry.value : this.consentExpiry,
+        lastSync: lastSync.present ? lastSync.value : this.lastSync,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('BankAccount(')
+          ..write('bankAccountPk: $bankAccountPk, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('identificationHash: $identificationHash, ')
+          ..write('uid: $uid, ')
+          ..write('bankName: $bankName, ')
+          ..write('country: $country, ')
+          ..write('startDate: $startDate, ')
+          ..write('consentExpiry: $consentExpiry, ')
+          ..write('lastSync: $lastSync')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(bankAccountPk, walletFk, identificationHash,
+      uid, bankName, country, startDate, consentExpiry, lastSync);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BankAccount &&
+          other.bankAccountPk == this.bankAccountPk &&
+          other.walletFk == this.walletFk &&
+          other.identificationHash == this.identificationHash &&
+          other.uid == this.uid &&
+          other.bankName == this.bankName &&
+          other.country == this.country &&
+          other.startDate == this.startDate &&
+          other.consentExpiry == this.consentExpiry &&
+          other.lastSync == this.lastSync);
+}
+
+class BankAccountsCompanion extends UpdateCompanion<BankAccount> {
+  final Value<String> bankAccountPk;
+  final Value<String> walletFk;
+  final Value<String> identificationHash;
+  final Value<String?> uid;
+  final Value<String> bankName;
+  final Value<String> country;
+  final Value<DateTime> startDate;
+  final Value<DateTime?> consentExpiry;
+  final Value<DateTime?> lastSync;
+  final Value<int> rowid;
+  const BankAccountsCompanion({
+    this.bankAccountPk = const Value.absent(),
+    this.walletFk = const Value.absent(),
+    this.identificationHash = const Value.absent(),
+    this.uid = const Value.absent(),
+    this.bankName = const Value.absent(),
+    this.country = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.consentExpiry = const Value.absent(),
+    this.lastSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BankAccountsCompanion.insert({
+    this.bankAccountPk = const Value.absent(),
+    required String walletFk,
+    required String identificationHash,
+    this.uid = const Value.absent(),
+    required String bankName,
+    required String country,
+    required DateTime startDate,
+    this.consentExpiry = const Value.absent(),
+    this.lastSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : walletFk = Value(walletFk),
+        identificationHash = Value(identificationHash),
+        bankName = Value(bankName),
+        country = Value(country),
+        startDate = Value(startDate);
+  static Insertable<BankAccount> custom({
+    Expression<String>? bankAccountPk,
+    Expression<String>? walletFk,
+    Expression<String>? identificationHash,
+    Expression<String>? uid,
+    Expression<String>? bankName,
+    Expression<String>? country,
+    Expression<DateTime>? startDate,
+    Expression<DateTime>? consentExpiry,
+    Expression<DateTime>? lastSync,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bankAccountPk != null) 'bank_account_pk': bankAccountPk,
+      if (walletFk != null) 'wallet_fk': walletFk,
+      if (identificationHash != null) 'identification_hash': identificationHash,
+      if (uid != null) 'uid': uid,
+      if (bankName != null) 'bank_name': bankName,
+      if (country != null) 'country': country,
+      if (startDate != null) 'start_date': startDate,
+      if (consentExpiry != null) 'consent_expiry': consentExpiry,
+      if (lastSync != null) 'last_sync': lastSync,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BankAccountsCompanion copyWith(
+      {Value<String>? bankAccountPk,
+      Value<String>? walletFk,
+      Value<String>? identificationHash,
+      Value<String?>? uid,
+      Value<String>? bankName,
+      Value<String>? country,
+      Value<DateTime>? startDate,
+      Value<DateTime?>? consentExpiry,
+      Value<DateTime?>? lastSync,
+      Value<int>? rowid}) {
+    return BankAccountsCompanion(
+      bankAccountPk: bankAccountPk ?? this.bankAccountPk,
+      walletFk: walletFk ?? this.walletFk,
+      identificationHash: identificationHash ?? this.identificationHash,
+      uid: uid ?? this.uid,
+      bankName: bankName ?? this.bankName,
+      country: country ?? this.country,
+      startDate: startDate ?? this.startDate,
+      consentExpiry: consentExpiry ?? this.consentExpiry,
+      lastSync: lastSync ?? this.lastSync,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bankAccountPk.present) {
+      map['bank_account_pk'] = Variable<String>(bankAccountPk.value);
+    }
+    if (walletFk.present) {
+      map['wallet_fk'] = Variable<String>(walletFk.value);
+    }
+    if (identificationHash.present) {
+      map['identification_hash'] = Variable<String>(identificationHash.value);
+    }
+    if (uid.present) {
+      map['uid'] = Variable<String>(uid.value);
+    }
+    if (bankName.present) {
+      map['bank_name'] = Variable<String>(bankName.value);
+    }
+    if (country.present) {
+      map['country'] = Variable<String>(country.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (consentExpiry.present) {
+      map['consent_expiry'] = Variable<DateTime>(consentExpiry.value);
+    }
+    if (lastSync.present) {
+      map['last_sync'] = Variable<DateTime>(lastSync.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BankAccountsCompanion(')
+          ..write('bankAccountPk: $bankAccountPk, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('identificationHash: $identificationHash, ')
+          ..write('uid: $uid, ')
+          ..write('bankName: $bankName, ')
+          ..write('country: $country, ')
+          ..write('startDate: $startDate, ')
+          ..write('consentExpiry: $consentExpiry, ')
+          ..write('lastSync: $lastSync, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BankMovementsTable extends BankMovements
+    with TableInfo<$BankMovementsTable, BankMovement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BankMovementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bankMovementPkMeta =
+      const VerificationMeta('bankMovementPk');
+  @override
+  late final GeneratedColumn<String> bankMovementPk = GeneratedColumn<String>(
+      'bank_movement_pk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      clientDefault: () => uuid.v4());
+  static const VerificationMeta _bankAccountFkMeta =
+      const VerificationMeta('bankAccountFk');
+  @override
+  late final GeneratedColumn<String> bankAccountFk = GeneratedColumn<String>(
+      'bank_account_fk', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES bank_accounts (bank_account_pk)'));
+  static const VerificationMeta _dedupeKeyMeta =
+      const VerificationMeta('dedupeKey');
+  @override
+  late final GeneratedColumn<String> dedupeKey = GeneratedColumn<String>(
+      'dedupe_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rawNameMeta =
+      const VerificationMeta('rawName');
+  @override
+  late final GeneratedColumn<String> rawName = GeneratedColumn<String>(
+      'raw_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _rawJsonMeta =
+      const VerificationMeta('rawJson');
+  @override
+  late final GeneratedColumn<String> rawJson = GeneratedColumn<String>(
+      'raw_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<double> amount = GeneratedColumn<double>(
+      'amount', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _currencyMeta =
+      const VerificationMeta('currency');
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+      'currency', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bookingDateMeta =
+      const VerificationMeta('bookingDate');
+  @override
+  late final GeneratedColumn<DateTime> bookingDate = GeneratedColumn<DateTime>(
+      'booking_date', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _valueDateMeta =
+      const VerificationMeta('valueDate');
+  @override
+  late final GeneratedColumn<DateTime> valueDate = GeneratedColumn<DateTime>(
+      'value_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _referenceDateMeta =
+      const VerificationMeta('referenceDate');
+  @override
+  late final GeneratedColumn<DateTime> referenceDate =
+      GeneratedColumn<DateTime>('reference_date', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumnWithTypeConverter<BankMovementStatus, int> status =
+      GeneratedColumn<int>('status', aliasedName, false,
+              type: DriftSqlType.int,
+              requiredDuringInsert: false,
+              defaultValue: const Constant(0))
+          .withConverter<BankMovementStatus>(
+              $BankMovementsTable.$converterstatus);
+  static const VerificationMeta _transactionFkMeta =
+      const VerificationMeta('transactionFk');
+  @override
+  late final GeneratedColumn<String> transactionFk = GeneratedColumn<String>(
+      'transaction_fk', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _isLinkedToExistingMeta =
+      const VerificationMeta('isLinkedToExisting');
+  @override
+  late final GeneratedColumn<bool> isLinkedToExisting = GeneratedColumn<bool>(
+      'is_linked_to_existing', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_linked_to_existing" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _dateHandledMeta =
+      const VerificationMeta('dateHandled');
+  @override
+  late final GeneratedColumn<DateTime> dateHandled = GeneratedColumn<DateTime>(
+      'date_handled', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        bankMovementPk,
+        bankAccountFk,
+        dedupeKey,
+        rawName,
+        rawJson,
+        amount,
+        currency,
+        bookingDate,
+        valueDate,
+        referenceDate,
+        status,
+        transactionFk,
+        isLinkedToExisting,
+        dateHandled
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'bank_movements';
+  @override
+  VerificationContext validateIntegrity(Insertable<BankMovement> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('bank_movement_pk')) {
+      context.handle(
+          _bankMovementPkMeta,
+          bankMovementPk.isAcceptableOrUnknown(
+              data['bank_movement_pk']!, _bankMovementPkMeta));
+    }
+    if (data.containsKey('bank_account_fk')) {
+      context.handle(
+          _bankAccountFkMeta,
+          bankAccountFk.isAcceptableOrUnknown(
+              data['bank_account_fk']!, _bankAccountFkMeta));
+    } else if (isInserting) {
+      context.missing(_bankAccountFkMeta);
+    }
+    if (data.containsKey('dedupe_key')) {
+      context.handle(_dedupeKeyMeta,
+          dedupeKey.isAcceptableOrUnknown(data['dedupe_key']!, _dedupeKeyMeta));
+    } else if (isInserting) {
+      context.missing(_dedupeKeyMeta);
+    }
+    if (data.containsKey('raw_name')) {
+      context.handle(_rawNameMeta,
+          rawName.isAcceptableOrUnknown(data['raw_name']!, _rawNameMeta));
+    } else if (isInserting) {
+      context.missing(_rawNameMeta);
+    }
+    if (data.containsKey('raw_json')) {
+      context.handle(_rawJsonMeta,
+          rawJson.isAcceptableOrUnknown(data['raw_json']!, _rawJsonMeta));
+    } else if (isInserting) {
+      context.missing(_rawJsonMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta,
+          amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(_currencyMeta,
+          currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta));
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('booking_date')) {
+      context.handle(
+          _bookingDateMeta,
+          bookingDate.isAcceptableOrUnknown(
+              data['booking_date']!, _bookingDateMeta));
+    } else if (isInserting) {
+      context.missing(_bookingDateMeta);
+    }
+    if (data.containsKey('value_date')) {
+      context.handle(_valueDateMeta,
+          valueDate.isAcceptableOrUnknown(data['value_date']!, _valueDateMeta));
+    }
+    if (data.containsKey('reference_date')) {
+      context.handle(
+          _referenceDateMeta,
+          referenceDate.isAcceptableOrUnknown(
+              data['reference_date']!, _referenceDateMeta));
+    }
+    context.handle(_statusMeta, const VerificationResult.success());
+    if (data.containsKey('transaction_fk')) {
+      context.handle(
+          _transactionFkMeta,
+          transactionFk.isAcceptableOrUnknown(
+              data['transaction_fk']!, _transactionFkMeta));
+    }
+    if (data.containsKey('is_linked_to_existing')) {
+      context.handle(
+          _isLinkedToExistingMeta,
+          isLinkedToExisting.isAcceptableOrUnknown(
+              data['is_linked_to_existing']!, _isLinkedToExistingMeta));
+    }
+    if (data.containsKey('date_handled')) {
+      context.handle(
+          _dateHandledMeta,
+          dateHandled.isAcceptableOrUnknown(
+              data['date_handled']!, _dateHandledMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bankMovementPk};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {bankAccountFk, dedupeKey},
+      ];
+  @override
+  BankMovement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BankMovement(
+      bankMovementPk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}bank_movement_pk'])!,
+      bankAccountFk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}bank_account_fk'])!,
+      dedupeKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}dedupe_key'])!,
+      rawName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_name'])!,
+      rawJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}raw_json'])!,
+      amount: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}amount'])!,
+      currency: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}currency'])!,
+      bookingDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}booking_date'])!,
+      valueDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}value_date']),
+      referenceDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}reference_date']),
+      status: $BankMovementsTable.$converterstatus.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}status'])!),
+      transactionFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transaction_fk']),
+      isLinkedToExisting: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_linked_to_existing'])!,
+      dateHandled: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}date_handled']),
+    );
+  }
+
+  @override
+  $BankMovementsTable createAlias(String alias) {
+    return $BankMovementsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<BankMovementStatus, int, int> $converterstatus =
+      const EnumIndexConverter<BankMovementStatus>(BankMovementStatus.values);
+}
+
+class BankMovement extends DataClass implements Insertable<BankMovement> {
+  final String bankMovementPk;
+  final String bankAccountFk;
+  final String dedupeKey;
+  final String rawName;
+  final String rawJson;
+  final double amount;
+  final String currency;
+  final DateTime bookingDate;
+  final DateTime? valueDate;
+  final DateTime? referenceDate;
+  final BankMovementStatus status;
+  final String? transactionFk;
+  final bool isLinkedToExisting;
+  final DateTime? dateHandled;
+  const BankMovement(
+      {required this.bankMovementPk,
+      required this.bankAccountFk,
+      required this.dedupeKey,
+      required this.rawName,
+      required this.rawJson,
+      required this.amount,
+      required this.currency,
+      required this.bookingDate,
+      this.valueDate,
+      this.referenceDate,
+      required this.status,
+      this.transactionFk,
+      required this.isLinkedToExisting,
+      this.dateHandled});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['bank_movement_pk'] = Variable<String>(bankMovementPk);
+    map['bank_account_fk'] = Variable<String>(bankAccountFk);
+    map['dedupe_key'] = Variable<String>(dedupeKey);
+    map['raw_name'] = Variable<String>(rawName);
+    map['raw_json'] = Variable<String>(rawJson);
+    map['amount'] = Variable<double>(amount);
+    map['currency'] = Variable<String>(currency);
+    map['booking_date'] = Variable<DateTime>(bookingDate);
+    if (!nullToAbsent || valueDate != null) {
+      map['value_date'] = Variable<DateTime>(valueDate);
+    }
+    if (!nullToAbsent || referenceDate != null) {
+      map['reference_date'] = Variable<DateTime>(referenceDate);
+    }
+    {
+      map['status'] =
+          Variable<int>($BankMovementsTable.$converterstatus.toSql(status));
+    }
+    if (!nullToAbsent || transactionFk != null) {
+      map['transaction_fk'] = Variable<String>(transactionFk);
+    }
+    map['is_linked_to_existing'] = Variable<bool>(isLinkedToExisting);
+    if (!nullToAbsent || dateHandled != null) {
+      map['date_handled'] = Variable<DateTime>(dateHandled);
+    }
+    return map;
+  }
+
+  BankMovementsCompanion toCompanion(bool nullToAbsent) {
+    return BankMovementsCompanion(
+      bankMovementPk: Value(bankMovementPk),
+      bankAccountFk: Value(bankAccountFk),
+      dedupeKey: Value(dedupeKey),
+      rawName: Value(rawName),
+      rawJson: Value(rawJson),
+      amount: Value(amount),
+      currency: Value(currency),
+      bookingDate: Value(bookingDate),
+      valueDate: valueDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(valueDate),
+      referenceDate: referenceDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(referenceDate),
+      status: Value(status),
+      transactionFk: transactionFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionFk),
+      isLinkedToExisting: Value(isLinkedToExisting),
+      dateHandled: dateHandled == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dateHandled),
+    );
+  }
+
+  factory BankMovement.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BankMovement(
+      bankMovementPk: serializer.fromJson<String>(json['bankMovementPk']),
+      bankAccountFk: serializer.fromJson<String>(json['bankAccountFk']),
+      dedupeKey: serializer.fromJson<String>(json['dedupeKey']),
+      rawName: serializer.fromJson<String>(json['rawName']),
+      rawJson: serializer.fromJson<String>(json['rawJson']),
+      amount: serializer.fromJson<double>(json['amount']),
+      currency: serializer.fromJson<String>(json['currency']),
+      bookingDate: serializer.fromJson<DateTime>(json['bookingDate']),
+      valueDate: serializer.fromJson<DateTime?>(json['valueDate']),
+      referenceDate: serializer.fromJson<DateTime?>(json['referenceDate']),
+      status: $BankMovementsTable.$converterstatus
+          .fromJson(serializer.fromJson<int>(json['status'])),
+      transactionFk: serializer.fromJson<String?>(json['transactionFk']),
+      isLinkedToExisting: serializer.fromJson<bool>(json['isLinkedToExisting']),
+      dateHandled: serializer.fromJson<DateTime?>(json['dateHandled']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bankMovementPk': serializer.toJson<String>(bankMovementPk),
+      'bankAccountFk': serializer.toJson<String>(bankAccountFk),
+      'dedupeKey': serializer.toJson<String>(dedupeKey),
+      'rawName': serializer.toJson<String>(rawName),
+      'rawJson': serializer.toJson<String>(rawJson),
+      'amount': serializer.toJson<double>(amount),
+      'currency': serializer.toJson<String>(currency),
+      'bookingDate': serializer.toJson<DateTime>(bookingDate),
+      'valueDate': serializer.toJson<DateTime?>(valueDate),
+      'referenceDate': serializer.toJson<DateTime?>(referenceDate),
+      'status': serializer
+          .toJson<int>($BankMovementsTable.$converterstatus.toJson(status)),
+      'transactionFk': serializer.toJson<String?>(transactionFk),
+      'isLinkedToExisting': serializer.toJson<bool>(isLinkedToExisting),
+      'dateHandled': serializer.toJson<DateTime?>(dateHandled),
+    };
+  }
+
+  BankMovement copyWith(
+          {String? bankMovementPk,
+          String? bankAccountFk,
+          String? dedupeKey,
+          String? rawName,
+          String? rawJson,
+          double? amount,
+          String? currency,
+          DateTime? bookingDate,
+          Value<DateTime?> valueDate = const Value.absent(),
+          Value<DateTime?> referenceDate = const Value.absent(),
+          BankMovementStatus? status,
+          Value<String?> transactionFk = const Value.absent(),
+          bool? isLinkedToExisting,
+          Value<DateTime?> dateHandled = const Value.absent()}) =>
+      BankMovement(
+        bankMovementPk: bankMovementPk ?? this.bankMovementPk,
+        bankAccountFk: bankAccountFk ?? this.bankAccountFk,
+        dedupeKey: dedupeKey ?? this.dedupeKey,
+        rawName: rawName ?? this.rawName,
+        rawJson: rawJson ?? this.rawJson,
+        amount: amount ?? this.amount,
+        currency: currency ?? this.currency,
+        bookingDate: bookingDate ?? this.bookingDate,
+        valueDate: valueDate.present ? valueDate.value : this.valueDate,
+        referenceDate:
+            referenceDate.present ? referenceDate.value : this.referenceDate,
+        status: status ?? this.status,
+        transactionFk:
+            transactionFk.present ? transactionFk.value : this.transactionFk,
+        isLinkedToExisting: isLinkedToExisting ?? this.isLinkedToExisting,
+        dateHandled: dateHandled.present ? dateHandled.value : this.dateHandled,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('BankMovement(')
+          ..write('bankMovementPk: $bankMovementPk, ')
+          ..write('bankAccountFk: $bankAccountFk, ')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('rawName: $rawName, ')
+          ..write('rawJson: $rawJson, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('bookingDate: $bookingDate, ')
+          ..write('valueDate: $valueDate, ')
+          ..write('referenceDate: $referenceDate, ')
+          ..write('status: $status, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('isLinkedToExisting: $isLinkedToExisting, ')
+          ..write('dateHandled: $dateHandled')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      bankMovementPk,
+      bankAccountFk,
+      dedupeKey,
+      rawName,
+      rawJson,
+      amount,
+      currency,
+      bookingDate,
+      valueDate,
+      referenceDate,
+      status,
+      transactionFk,
+      isLinkedToExisting,
+      dateHandled);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BankMovement &&
+          other.bankMovementPk == this.bankMovementPk &&
+          other.bankAccountFk == this.bankAccountFk &&
+          other.dedupeKey == this.dedupeKey &&
+          other.rawName == this.rawName &&
+          other.rawJson == this.rawJson &&
+          other.amount == this.amount &&
+          other.currency == this.currency &&
+          other.bookingDate == this.bookingDate &&
+          other.valueDate == this.valueDate &&
+          other.referenceDate == this.referenceDate &&
+          other.status == this.status &&
+          other.transactionFk == this.transactionFk &&
+          other.isLinkedToExisting == this.isLinkedToExisting &&
+          other.dateHandled == this.dateHandled);
+}
+
+class BankMovementsCompanion extends UpdateCompanion<BankMovement> {
+  final Value<String> bankMovementPk;
+  final Value<String> bankAccountFk;
+  final Value<String> dedupeKey;
+  final Value<String> rawName;
+  final Value<String> rawJson;
+  final Value<double> amount;
+  final Value<String> currency;
+  final Value<DateTime> bookingDate;
+  final Value<DateTime?> valueDate;
+  final Value<DateTime?> referenceDate;
+  final Value<BankMovementStatus> status;
+  final Value<String?> transactionFk;
+  final Value<bool> isLinkedToExisting;
+  final Value<DateTime?> dateHandled;
+  final Value<int> rowid;
+  const BankMovementsCompanion({
+    this.bankMovementPk = const Value.absent(),
+    this.bankAccountFk = const Value.absent(),
+    this.dedupeKey = const Value.absent(),
+    this.rawName = const Value.absent(),
+    this.rawJson = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.bookingDate = const Value.absent(),
+    this.valueDate = const Value.absent(),
+    this.referenceDate = const Value.absent(),
+    this.status = const Value.absent(),
+    this.transactionFk = const Value.absent(),
+    this.isLinkedToExisting = const Value.absent(),
+    this.dateHandled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BankMovementsCompanion.insert({
+    this.bankMovementPk = const Value.absent(),
+    required String bankAccountFk,
+    required String dedupeKey,
+    required String rawName,
+    required String rawJson,
+    required double amount,
+    required String currency,
+    required DateTime bookingDate,
+    this.valueDate = const Value.absent(),
+    this.referenceDate = const Value.absent(),
+    this.status = const Value.absent(),
+    this.transactionFk = const Value.absent(),
+    this.isLinkedToExisting = const Value.absent(),
+    this.dateHandled = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : bankAccountFk = Value(bankAccountFk),
+        dedupeKey = Value(dedupeKey),
+        rawName = Value(rawName),
+        rawJson = Value(rawJson),
+        amount = Value(amount),
+        currency = Value(currency),
+        bookingDate = Value(bookingDate);
+  static Insertable<BankMovement> custom({
+    Expression<String>? bankMovementPk,
+    Expression<String>? bankAccountFk,
+    Expression<String>? dedupeKey,
+    Expression<String>? rawName,
+    Expression<String>? rawJson,
+    Expression<double>? amount,
+    Expression<String>? currency,
+    Expression<DateTime>? bookingDate,
+    Expression<DateTime>? valueDate,
+    Expression<DateTime>? referenceDate,
+    Expression<int>? status,
+    Expression<String>? transactionFk,
+    Expression<bool>? isLinkedToExisting,
+    Expression<DateTime>? dateHandled,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bankMovementPk != null) 'bank_movement_pk': bankMovementPk,
+      if (bankAccountFk != null) 'bank_account_fk': bankAccountFk,
+      if (dedupeKey != null) 'dedupe_key': dedupeKey,
+      if (rawName != null) 'raw_name': rawName,
+      if (rawJson != null) 'raw_json': rawJson,
+      if (amount != null) 'amount': amount,
+      if (currency != null) 'currency': currency,
+      if (bookingDate != null) 'booking_date': bookingDate,
+      if (valueDate != null) 'value_date': valueDate,
+      if (referenceDate != null) 'reference_date': referenceDate,
+      if (status != null) 'status': status,
+      if (transactionFk != null) 'transaction_fk': transactionFk,
+      if (isLinkedToExisting != null)
+        'is_linked_to_existing': isLinkedToExisting,
+      if (dateHandled != null) 'date_handled': dateHandled,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BankMovementsCompanion copyWith(
+      {Value<String>? bankMovementPk,
+      Value<String>? bankAccountFk,
+      Value<String>? dedupeKey,
+      Value<String>? rawName,
+      Value<String>? rawJson,
+      Value<double>? amount,
+      Value<String>? currency,
+      Value<DateTime>? bookingDate,
+      Value<DateTime?>? valueDate,
+      Value<DateTime?>? referenceDate,
+      Value<BankMovementStatus>? status,
+      Value<String?>? transactionFk,
+      Value<bool>? isLinkedToExisting,
+      Value<DateTime?>? dateHandled,
+      Value<int>? rowid}) {
+    return BankMovementsCompanion(
+      bankMovementPk: bankMovementPk ?? this.bankMovementPk,
+      bankAccountFk: bankAccountFk ?? this.bankAccountFk,
+      dedupeKey: dedupeKey ?? this.dedupeKey,
+      rawName: rawName ?? this.rawName,
+      rawJson: rawJson ?? this.rawJson,
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      bookingDate: bookingDate ?? this.bookingDate,
+      valueDate: valueDate ?? this.valueDate,
+      referenceDate: referenceDate ?? this.referenceDate,
+      status: status ?? this.status,
+      transactionFk: transactionFk ?? this.transactionFk,
+      isLinkedToExisting: isLinkedToExisting ?? this.isLinkedToExisting,
+      dateHandled: dateHandled ?? this.dateHandled,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bankMovementPk.present) {
+      map['bank_movement_pk'] = Variable<String>(bankMovementPk.value);
+    }
+    if (bankAccountFk.present) {
+      map['bank_account_fk'] = Variable<String>(bankAccountFk.value);
+    }
+    if (dedupeKey.present) {
+      map['dedupe_key'] = Variable<String>(dedupeKey.value);
+    }
+    if (rawName.present) {
+      map['raw_name'] = Variable<String>(rawName.value);
+    }
+    if (rawJson.present) {
+      map['raw_json'] = Variable<String>(rawJson.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<double>(amount.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (bookingDate.present) {
+      map['booking_date'] = Variable<DateTime>(bookingDate.value);
+    }
+    if (valueDate.present) {
+      map['value_date'] = Variable<DateTime>(valueDate.value);
+    }
+    if (referenceDate.present) {
+      map['reference_date'] = Variable<DateTime>(referenceDate.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<int>(
+          $BankMovementsTable.$converterstatus.toSql(status.value));
+    }
+    if (transactionFk.present) {
+      map['transaction_fk'] = Variable<String>(transactionFk.value);
+    }
+    if (isLinkedToExisting.present) {
+      map['is_linked_to_existing'] = Variable<bool>(isLinkedToExisting.value);
+    }
+    if (dateHandled.present) {
+      map['date_handled'] = Variable<DateTime>(dateHandled.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BankMovementsCompanion(')
+          ..write('bankMovementPk: $bankMovementPk, ')
+          ..write('bankAccountFk: $bankAccountFk, ')
+          ..write('dedupeKey: $dedupeKey, ')
+          ..write('rawName: $rawName, ')
+          ..write('rawJson: $rawJson, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('bookingDate: $bookingDate, ')
+          ..write('valueDate: $valueDate, ')
+          ..write('referenceDate: $referenceDate, ')
+          ..write('status: $status, ')
+          ..write('transactionFk: $transactionFk, ')
+          ..write('isLinkedToExisting: $isLinkedToExisting, ')
+          ..write('dateHandled: $dateHandled, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   _$FinanceDatabaseManager get managers => _$FinanceDatabaseManager(this);
@@ -6799,6 +7951,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $ScannerTemplatesTable(this);
   late final $DeleteLogsTable deleteLogs = $DeleteLogsTable(this);
   late final $ForkInfoTable forkInfo = $ForkInfoTable(this);
+  late final $BankAccountsTable bankAccounts = $BankAccountsTable(this);
+  late final $BankMovementsTable bankMovements = $BankMovementsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6814,7 +7968,9 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         appSettings,
         scannerTemplates,
         deleteLogs,
-        forkInfo
+        forkInfo,
+        bankAccounts,
+        bankMovements
       ];
 }
 
@@ -7067,6 +8223,19 @@ class $$WalletsTableFilterComposer
             builder: (joinBuilder, parentComposers) =>
                 $$ScannerTemplatesTableFilterComposer(ComposerState($state.db,
                     $state.db.scannerTemplates, joinBuilder, parentComposers)));
+    return f(composer);
+  }
+
+  ComposableFilter bankAccountsRefs(
+      ComposableFilter Function($$BankAccountsTableFilterComposer f) f) {
+    final $$BankAccountsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletPk,
+        referencedTable: $state.db.bankAccounts,
+        getReferencedColumn: (t) => t.walletFk,
+        builder: (joinBuilder, parentComposers) =>
+            $$BankAccountsTableFilterComposer(ComposerState($state.db,
+                $state.db.bankAccounts, joinBuilder, parentComposers)));
     return f(composer);
   }
 }
@@ -9964,6 +11133,545 @@ class $$ForkInfoTableOrderingComposer
           ColumnOrderings(column, joinBuilders: joinBuilders));
 }
 
+typedef $$BankAccountsTableInsertCompanionBuilder = BankAccountsCompanion
+    Function({
+  Value<String> bankAccountPk,
+  required String walletFk,
+  required String identificationHash,
+  Value<String?> uid,
+  required String bankName,
+  required String country,
+  required DateTime startDate,
+  Value<DateTime?> consentExpiry,
+  Value<DateTime?> lastSync,
+  Value<int> rowid,
+});
+typedef $$BankAccountsTableUpdateCompanionBuilder = BankAccountsCompanion
+    Function({
+  Value<String> bankAccountPk,
+  Value<String> walletFk,
+  Value<String> identificationHash,
+  Value<String?> uid,
+  Value<String> bankName,
+  Value<String> country,
+  Value<DateTime> startDate,
+  Value<DateTime?> consentExpiry,
+  Value<DateTime?> lastSync,
+  Value<int> rowid,
+});
+
+class $$BankAccountsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $BankAccountsTable,
+    BankAccount,
+    $$BankAccountsTableFilterComposer,
+    $$BankAccountsTableOrderingComposer,
+    $$BankAccountsTableProcessedTableManager,
+    $$BankAccountsTableInsertCompanionBuilder,
+    $$BankAccountsTableUpdateCompanionBuilder> {
+  $$BankAccountsTableTableManager(
+      _$FinanceDatabase db, $BankAccountsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$BankAccountsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$BankAccountsTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$BankAccountsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> bankAccountPk = const Value.absent(),
+            Value<String> walletFk = const Value.absent(),
+            Value<String> identificationHash = const Value.absent(),
+            Value<String?> uid = const Value.absent(),
+            Value<String> bankName = const Value.absent(),
+            Value<String> country = const Value.absent(),
+            Value<DateTime> startDate = const Value.absent(),
+            Value<DateTime?> consentExpiry = const Value.absent(),
+            Value<DateTime?> lastSync = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BankAccountsCompanion(
+            bankAccountPk: bankAccountPk,
+            walletFk: walletFk,
+            identificationHash: identificationHash,
+            uid: uid,
+            bankName: bankName,
+            country: country,
+            startDate: startDate,
+            consentExpiry: consentExpiry,
+            lastSync: lastSync,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            Value<String> bankAccountPk = const Value.absent(),
+            required String walletFk,
+            required String identificationHash,
+            Value<String?> uid = const Value.absent(),
+            required String bankName,
+            required String country,
+            required DateTime startDate,
+            Value<DateTime?> consentExpiry = const Value.absent(),
+            Value<DateTime?> lastSync = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BankAccountsCompanion.insert(
+            bankAccountPk: bankAccountPk,
+            walletFk: walletFk,
+            identificationHash: identificationHash,
+            uid: uid,
+            bankName: bankName,
+            country: country,
+            startDate: startDate,
+            consentExpiry: consentExpiry,
+            lastSync: lastSync,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$BankAccountsTableProcessedTableManager extends ProcessedTableManager<
+    _$FinanceDatabase,
+    $BankAccountsTable,
+    BankAccount,
+    $$BankAccountsTableFilterComposer,
+    $$BankAccountsTableOrderingComposer,
+    $$BankAccountsTableProcessedTableManager,
+    $$BankAccountsTableInsertCompanionBuilder,
+    $$BankAccountsTableUpdateCompanionBuilder> {
+  $$BankAccountsTableProcessedTableManager(super.$state);
+}
+
+class $$BankAccountsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $BankAccountsTable> {
+  $$BankAccountsTableFilterComposer(super.$state);
+  ColumnFilters<String> get bankAccountPk => $state.composableBuilder(
+      column: $state.table.bankAccountPk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get identificationHash => $state.composableBuilder(
+      column: $state.table.identificationHash,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get uid => $state.composableBuilder(
+      column: $state.table.uid,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get bankName => $state.composableBuilder(
+      column: $state.table.bankName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get country => $state.composableBuilder(
+      column: $state.table.country,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get startDate => $state.composableBuilder(
+      column: $state.table.startDate,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get consentExpiry => $state.composableBuilder(
+      column: $state.table.consentExpiry,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get lastSync => $state.composableBuilder(
+      column: $state.table.lastSync,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  $$WalletsTableFilterComposer get walletFk {
+    final $$WalletsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletFk,
+        referencedTable: $state.db.wallets,
+        getReferencedColumn: (t) => t.walletPk,
+        builder: (joinBuilder, parentComposers) => $$WalletsTableFilterComposer(
+            ComposerState(
+                $state.db, $state.db.wallets, joinBuilder, parentComposers)));
+    return composer;
+  }
+
+  ComposableFilter bankMovementsRefs(
+      ComposableFilter Function($$BankMovementsTableFilterComposer f) f) {
+    final $$BankMovementsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bankAccountPk,
+        referencedTable: $state.db.bankMovements,
+        getReferencedColumn: (t) => t.bankAccountFk,
+        builder: (joinBuilder, parentComposers) =>
+            $$BankMovementsTableFilterComposer(ComposerState($state.db,
+                $state.db.bankMovements, joinBuilder, parentComposers)));
+    return f(composer);
+  }
+}
+
+class $$BankAccountsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $BankAccountsTable> {
+  $$BankAccountsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get bankAccountPk => $state.composableBuilder(
+      column: $state.table.bankAccountPk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get identificationHash => $state.composableBuilder(
+      column: $state.table.identificationHash,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get uid => $state.composableBuilder(
+      column: $state.table.uid,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get bankName => $state.composableBuilder(
+      column: $state.table.bankName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get country => $state.composableBuilder(
+      column: $state.table.country,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get startDate => $state.composableBuilder(
+      column: $state.table.startDate,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get consentExpiry => $state.composableBuilder(
+      column: $state.table.consentExpiry,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get lastSync => $state.composableBuilder(
+      column: $state.table.lastSync,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  $$WalletsTableOrderingComposer get walletFk {
+    final $$WalletsTableOrderingComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.walletFk,
+        referencedTable: $state.db.wallets,
+        getReferencedColumn: (t) => t.walletPk,
+        builder: (joinBuilder, parentComposers) =>
+            $$WalletsTableOrderingComposer(ComposerState(
+                $state.db, $state.db.wallets, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
+typedef $$BankMovementsTableInsertCompanionBuilder = BankMovementsCompanion
+    Function({
+  Value<String> bankMovementPk,
+  required String bankAccountFk,
+  required String dedupeKey,
+  required String rawName,
+  required String rawJson,
+  required double amount,
+  required String currency,
+  required DateTime bookingDate,
+  Value<DateTime?> valueDate,
+  Value<DateTime?> referenceDate,
+  Value<BankMovementStatus> status,
+  Value<String?> transactionFk,
+  Value<bool> isLinkedToExisting,
+  Value<DateTime?> dateHandled,
+  Value<int> rowid,
+});
+typedef $$BankMovementsTableUpdateCompanionBuilder = BankMovementsCompanion
+    Function({
+  Value<String> bankMovementPk,
+  Value<String> bankAccountFk,
+  Value<String> dedupeKey,
+  Value<String> rawName,
+  Value<String> rawJson,
+  Value<double> amount,
+  Value<String> currency,
+  Value<DateTime> bookingDate,
+  Value<DateTime?> valueDate,
+  Value<DateTime?> referenceDate,
+  Value<BankMovementStatus> status,
+  Value<String?> transactionFk,
+  Value<bool> isLinkedToExisting,
+  Value<DateTime?> dateHandled,
+  Value<int> rowid,
+});
+
+class $$BankMovementsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $BankMovementsTable,
+    BankMovement,
+    $$BankMovementsTableFilterComposer,
+    $$BankMovementsTableOrderingComposer,
+    $$BankMovementsTableProcessedTableManager,
+    $$BankMovementsTableInsertCompanionBuilder,
+    $$BankMovementsTableUpdateCompanionBuilder> {
+  $$BankMovementsTableTableManager(
+      _$FinanceDatabase db, $BankMovementsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$BankMovementsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$BankMovementsTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$BankMovementsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> bankMovementPk = const Value.absent(),
+            Value<String> bankAccountFk = const Value.absent(),
+            Value<String> dedupeKey = const Value.absent(),
+            Value<String> rawName = const Value.absent(),
+            Value<String> rawJson = const Value.absent(),
+            Value<double> amount = const Value.absent(),
+            Value<String> currency = const Value.absent(),
+            Value<DateTime> bookingDate = const Value.absent(),
+            Value<DateTime?> valueDate = const Value.absent(),
+            Value<DateTime?> referenceDate = const Value.absent(),
+            Value<BankMovementStatus> status = const Value.absent(),
+            Value<String?> transactionFk = const Value.absent(),
+            Value<bool> isLinkedToExisting = const Value.absent(),
+            Value<DateTime?> dateHandled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BankMovementsCompanion(
+            bankMovementPk: bankMovementPk,
+            bankAccountFk: bankAccountFk,
+            dedupeKey: dedupeKey,
+            rawName: rawName,
+            rawJson: rawJson,
+            amount: amount,
+            currency: currency,
+            bookingDate: bookingDate,
+            valueDate: valueDate,
+            referenceDate: referenceDate,
+            status: status,
+            transactionFk: transactionFk,
+            isLinkedToExisting: isLinkedToExisting,
+            dateHandled: dateHandled,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            Value<String> bankMovementPk = const Value.absent(),
+            required String bankAccountFk,
+            required String dedupeKey,
+            required String rawName,
+            required String rawJson,
+            required double amount,
+            required String currency,
+            required DateTime bookingDate,
+            Value<DateTime?> valueDate = const Value.absent(),
+            Value<DateTime?> referenceDate = const Value.absent(),
+            Value<BankMovementStatus> status = const Value.absent(),
+            Value<String?> transactionFk = const Value.absent(),
+            Value<bool> isLinkedToExisting = const Value.absent(),
+            Value<DateTime?> dateHandled = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              BankMovementsCompanion.insert(
+            bankMovementPk: bankMovementPk,
+            bankAccountFk: bankAccountFk,
+            dedupeKey: dedupeKey,
+            rawName: rawName,
+            rawJson: rawJson,
+            amount: amount,
+            currency: currency,
+            bookingDate: bookingDate,
+            valueDate: valueDate,
+            referenceDate: referenceDate,
+            status: status,
+            transactionFk: transactionFk,
+            isLinkedToExisting: isLinkedToExisting,
+            dateHandled: dateHandled,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$BankMovementsTableProcessedTableManager extends ProcessedTableManager<
+    _$FinanceDatabase,
+    $BankMovementsTable,
+    BankMovement,
+    $$BankMovementsTableFilterComposer,
+    $$BankMovementsTableOrderingComposer,
+    $$BankMovementsTableProcessedTableManager,
+    $$BankMovementsTableInsertCompanionBuilder,
+    $$BankMovementsTableUpdateCompanionBuilder> {
+  $$BankMovementsTableProcessedTableManager(super.$state);
+}
+
+class $$BankMovementsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $BankMovementsTable> {
+  $$BankMovementsTableFilterComposer(super.$state);
+  ColumnFilters<String> get bankMovementPk => $state.composableBuilder(
+      column: $state.table.bankMovementPk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get dedupeKey => $state.composableBuilder(
+      column: $state.table.dedupeKey,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get rawName => $state.composableBuilder(
+      column: $state.table.rawName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get rawJson => $state.composableBuilder(
+      column: $state.table.rawJson,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get amount => $state.composableBuilder(
+      column: $state.table.amount,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get currency => $state.composableBuilder(
+      column: $state.table.currency,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get bookingDate => $state.composableBuilder(
+      column: $state.table.bookingDate,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get valueDate => $state.composableBuilder(
+      column: $state.table.valueDate,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get referenceDate => $state.composableBuilder(
+      column: $state.table.referenceDate,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnWithTypeConverterFilters<BankMovementStatus, BankMovementStatus, int>
+      get status => $state.composableBuilder(
+          column: $state.table.status,
+          builder: (column, joinBuilders) => ColumnWithTypeConverterFilters(
+              column,
+              joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get transactionFk => $state.composableBuilder(
+      column: $state.table.transactionFk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get isLinkedToExisting => $state.composableBuilder(
+      column: $state.table.isLinkedToExisting,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get dateHandled => $state.composableBuilder(
+      column: $state.table.dateHandled,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  $$BankAccountsTableFilterComposer get bankAccountFk {
+    final $$BankAccountsTableFilterComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bankAccountFk,
+        referencedTable: $state.db.bankAccounts,
+        getReferencedColumn: (t) => t.bankAccountPk,
+        builder: (joinBuilder, parentComposers) =>
+            $$BankAccountsTableFilterComposer(ComposerState($state.db,
+                $state.db.bankAccounts, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
+class $$BankMovementsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $BankMovementsTable> {
+  $$BankMovementsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get bankMovementPk => $state.composableBuilder(
+      column: $state.table.bankMovementPk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get dedupeKey => $state.composableBuilder(
+      column: $state.table.dedupeKey,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get rawName => $state.composableBuilder(
+      column: $state.table.rawName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get rawJson => $state.composableBuilder(
+      column: $state.table.rawJson,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get amount => $state.composableBuilder(
+      column: $state.table.amount,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get currency => $state.composableBuilder(
+      column: $state.table.currency,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get bookingDate => $state.composableBuilder(
+      column: $state.table.bookingDate,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get valueDate => $state.composableBuilder(
+      column: $state.table.valueDate,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get referenceDate => $state.composableBuilder(
+      column: $state.table.referenceDate,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get status => $state.composableBuilder(
+      column: $state.table.status,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get transactionFk => $state.composableBuilder(
+      column: $state.table.transactionFk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get isLinkedToExisting => $state.composableBuilder(
+      column: $state.table.isLinkedToExisting,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get dateHandled => $state.composableBuilder(
+      column: $state.table.dateHandled,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  $$BankAccountsTableOrderingComposer get bankAccountFk {
+    final $$BankAccountsTableOrderingComposer composer = $state.composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bankAccountFk,
+        referencedTable: $state.db.bankAccounts,
+        getReferencedColumn: (t) => t.bankAccountPk,
+        builder: (joinBuilder, parentComposers) =>
+            $$BankAccountsTableOrderingComposer(ComposerState($state.db,
+                $state.db.bankAccounts, joinBuilder, parentComposers)));
+    return composer;
+  }
+}
+
 class _$FinanceDatabaseManager {
   final _$FinanceDatabase _db;
   _$FinanceDatabaseManager(this._db);
@@ -9989,4 +11697,8 @@ class _$FinanceDatabaseManager {
       $$DeleteLogsTableTableManager(_db, _db.deleteLogs);
   $$ForkInfoTableTableManager get forkInfo =>
       $$ForkInfoTableTableManager(_db, _db.forkInfo);
+  $$BankAccountsTableTableManager get bankAccounts =>
+      $$BankAccountsTableTableManager(_db, _db.bankAccounts);
+  $$BankMovementsTableTableManager get bankMovements =>
+      $$BankMovementsTableTableManager(_db, _db.bankMovements);
 }

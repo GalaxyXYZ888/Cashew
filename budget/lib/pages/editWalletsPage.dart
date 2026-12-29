@@ -472,6 +472,8 @@ void mergeWalletPopup(
           walletOriginal.walletPk,
           selectedWalletResult.walletPk,
         );
+        await database.moveBankAccounts(
+            walletOriginal.walletPk, selectedWalletResult.walletPk);
         if (walletOriginal.walletPk == "0") {
           await database.convertToPrimaryWallet(selectedWalletResult);
         } else {
