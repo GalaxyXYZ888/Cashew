@@ -303,6 +303,43 @@ void showWholeSheet() {
   });
 }
 
+/// Uses an entry that is there for [movement]. With another amount it asks which
+/// one is right. Returns false when that was cancelled
+Future<bool> linkMovementToEntry(BuildContext context, BankMovement movement,
+    Transaction entry, String? currencyKey) async {
+  bool? updateAmount = false;
+  if ((entry.amount - movement.amount).abs() >= 0.005) {
+    final AllWallets allWallets =
+        Provider.of<AllWallets>(context, listen: false);
+    String money(double amount) => convertToMoney(allWallets, amount.abs(),
+        currencyKey: currencyKey, finalNumber: amount.abs());
+    updateAmount = await openPopup<bool>(
+      context,
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.price_change_outlined
+          : Icons.price_change_rounded,
+      title: "Different amount",
+      description:
+          "The bank says ${money(movement.amount)}, your entry says ${money(entry.amount)}. Use the amount of the bank for this entry and the next ones?",
+      onCancelLabel: "Keep mine",
+      onCancel: () => popRoute(context, false),
+      onSubmitLabel: "Use ${money(movement.amount)}",
+      onSubmit: () => popRoute(context, true),
+    );
+    if (updateAmount == null) return false;
+  }
+  await database.linkBankMovement(movement, entry.transactionPk,
+      updateAmount: updateAmount);
+  return true;
+}
+
+String subscriptionTag(SubscriptionMatch match) =>
+    (match.entry.type == TransactionSpecialType.subscription
+        ? "Subscription"
+        : "Repeating") +
+    // Only the amount is the same, so it can be something else
+    (match.isFromLastTime ? "" : "?");
+
 /// What to do with a movement of the bank: nothing is saved before Approve
 class IncomingMovementSheet extends StatefulWidget {
   const IncomingMovementSheet({
@@ -310,12 +347,14 @@ class IncomingMovementSheet extends StatefulWidget {
     required this.wallet,
     required this.suggestion,
     required this.isPossibleDuplicate,
+    this.subscription,
     super.key,
   });
   final BankMovement movement;
   final TransactionWallet wallet;
   final CategorySuggestion? suggestion;
   final bool isPossibleDuplicate;
+  final SubscriptionMatch? subscription;
 
   @override
   State<IncomingMovementSheet> createState() => _IncomingMovementSheetState();
@@ -336,11 +375,15 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
   TransactionCategory? transferCategory;
   TransactionCategory? transferSubCategory;
 
-  Future<void> save(Future<void> Function() action, String message) async {
+  // An action that returns false was cancelled
+  Future<void> save(Future<Object?> Function() action, String message) async {
     if (isSaving) return;
     setState(() => isSaving = true);
     try {
-      await action();
+      if (await action() == false) {
+        if (mounted) setState(() => isSaving = false);
+        return;
+      }
       savingHapticFeedback();
       if (mounted) popRoute(context);
       openSnackbar(SnackbarMessage(
@@ -393,6 +436,7 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
       await database.approveBankMovement(
           movement, both.side, widget.wallet.walletPk,
           otherSide: both.otherSide);
+      return true;
     }, "Transfer approved");
   }
 
@@ -426,7 +470,7 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
         title: "Already added",
         subtitle: entries.isEmpty
             ? "There is no entry in ${widget.wallet.name} with this amount within a month of this date."
-            : "Tap the entry that is this movement. Nothing new is created and the entry doesn't change.",
+            : "Tap the entry that is this movement. Nothing new is created and the date of the entry doesn't change.",
         child: Column(
           children: [
             for (Transaction entry in entries)
@@ -439,11 +483,13 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
         ),
       ),
     );
-    if (chosen is Transaction)
-      await save(
-          () => database.linkBankMovement(movement, chosen.transactionPk),
-          "Linked");
+    if (chosen is Transaction) await link(chosen);
   }
+
+  Future<void> link(Transaction entry) => save(
+      () =>
+          linkMovementToEntry(context, movement, entry, widget.wallet.currency),
+      "Linked");
 
   @override
   Widget build(BuildContext context) {
@@ -484,7 +530,44 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
             ),
           ),
           SizedBox(height: 13),
-          if (widget.isPossibleDuplicate)
+          if (widget.subscription != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                  start: 18, end: 18, bottom: 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFont(
+                    text: widget.subscription!.isFromLastTime
+                        ? "This is already in the app, on the day it was paid:"
+                        : "Is this it? It is already in the app, on the day it was paid:",
+                    fontSize: 14,
+                    maxLines: 3,
+                    textColor: getColor(context, "textLight"),
+                  ),
+                  SizedBox(height: 7),
+                  _ExistingEntry(
+                    entry: widget.subscription!.entry,
+                    currencyKey: widget.wallet.currency,
+                    onTap: () => link(widget.subscription!.entry),
+                  ),
+                  SizedBox(height: 9),
+                  Button(
+                    label: "Link",
+                    onTap: () => link(widget.subscription!.entry),
+                    disabled: isSaving,
+                    expandedLayout: true,
+                  ),
+                  SizedBox(height: 12),
+                  TextFont(
+                    text: "Or add it as something new:",
+                    fontSize: 14,
+                    textColor: getColor(context, "textLight"),
+                  ),
+                ],
+              ),
+            )
+          else if (widget.isPossibleDuplicate)
             Padding(
               padding: const EdgeInsetsDirectional.only(
                   start: 18, end: 18, bottom: 13),
@@ -592,6 +675,13 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
                   onTap: approve,
                   disabled: canApprove == false,
                   expandedLayout: true,
+                  // Then "Link" is the main one
+                  color: widget.subscription == null
+                      ? null
+                      : Theme.of(context).colorScheme.secondaryContainer,
+                  textColor: widget.subscription == null
+                      ? null
+                      : Theme.of(context).colorScheme.onSecondaryContainer,
                 ),
                 SizedBox(height: 9),
                 Row(
@@ -634,16 +724,19 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
 }
 
 class _ExistingEntry extends StatelessWidget {
-  const _ExistingEntry({required this.entry, required this.currencyKey});
+  const _ExistingEntry(
+      {required this.entry, required this.currencyKey, this.onTap});
   final Transaction entry;
   final String? currencyKey;
+  // Otherwise the sheet closes with the entry
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Tappable(
       color: getColor(context, "lightDarkAccentHeavyLight"),
       borderRadius: 15,
-      onTap: () => popRoute(context, entry),
+      onTap: onTap ?? () => popRoute(context, entry),
       child: Padding(
         padding:
             const EdgeInsetsDirectional.symmetric(horizontal: 13, vertical: 10),

@@ -18,6 +18,7 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/slidingSelectorIncomeExpense.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/widgets/transactionEntry/transactionLabel.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -35,6 +36,8 @@ class _IncomingPageState extends State<IncomingPage> {
       database.watchBankMovements();
   final Stream<Set<String>> possibleDuplicates =
       database.watchPossibleDuplicates();
+  final Stream<Map<String, SubscriptionMatch>> subscriptions =
+      database.watchSubscriptionMatches();
   bool showHandled = false;
   List<TransactionAssociatedTitle> titles = [];
   Map<String, TransactionCategory> categories = {};
@@ -86,7 +89,14 @@ class _IncomingPageState extends State<IncomingPage> {
             return StreamBuilder<Set<String>>(
               stream: possibleDuplicates,
               builder: (context, duplicates) =>
-                  buildList(context, snapshot.data!, duplicates.data ?? {}),
+                  StreamBuilder<Map<String, SubscriptionMatch>>(
+                stream: subscriptions,
+                builder: (context, subscriptions) => buildList(
+                    context,
+                    snapshot.data!,
+                    duplicates.data ?? {},
+                    subscriptions.data ?? {}),
+              ),
             );
           },
         ),
@@ -95,7 +105,7 @@ class _IncomingPageState extends State<IncomingPage> {
   }
 
   Widget buildList(BuildContext context, List<BankMovementEntry> all,
-      Set<String> duplicates) {
+      Set<String> duplicates, Map<String, SubscriptionMatch> subscriptions) {
     final List<BankMovementEntry> waiting =
         all.where((entry) => entry.isWaiting).toList();
     final List<BankMovementEntry> handled = all
@@ -161,6 +171,12 @@ class _IncomingPageState extends State<IncomingPage> {
                         suggestion: suggester.suggest(entry.movement),
                         isPossibleDuplicate:
                             duplicates.contains(entry.movement.bankMovementPk),
+                        subscription:
+                            subscriptions[entry.movement.bankMovementPk],
+                        subscriptionCategory: categories[
+                            subscriptions[entry.movement.bankMovementPk]
+                                ?.entry
+                                .categoryFk],
                       ),
               ),
             ],
@@ -180,6 +196,7 @@ class _MovementCard extends StatelessWidget {
     this.category,
     this.icon,
     this.tag,
+    this.isWarning = true,
     this.isFaded = false,
     this.trailing,
   });
@@ -191,6 +208,7 @@ class _MovementCard extends StatelessWidget {
   final TransactionCategory? category;
   final IconData? icon;
   final String? tag;
+  final bool isWarning;
   final bool isFaded;
   final Widget? trailing;
 
@@ -256,8 +274,10 @@ class _MovementCard extends StatelessWidget {
                       padding: EdgeInsetsDirectional.symmetric(
                           horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: getColor(context, "warningOrange")
-                            .withOpacity(0.17),
+                        color: isWarning
+                            ? getColor(context, "warningOrange")
+                                .withOpacity(0.17)
+                            : Theme.of(context).colorScheme.secondaryContainer,
                         borderRadius: BorderRadius.circular(7),
                       ),
                       child: TextFont(text: tag!, fontSize: 12),
@@ -292,23 +312,61 @@ class _WaitingMovement extends StatelessWidget {
     required this.entry,
     required this.suggestion,
     required this.isPossibleDuplicate,
+    required this.subscription,
+    required this.subscriptionCategory,
   });
   final BankMovementEntry entry;
   final CategorySuggestion? suggestion;
   final bool isPossibleDuplicate;
+  final SubscriptionMatch? subscription;
+  final TransactionCategory? subscriptionCategory;
+
+  Future<void> link(BuildContext context) async {
+    try {
+      final bool isLinked = await linkMovementToEntry(context, entry.movement,
+          subscription!.entry, entry.movement.currency.toLowerCase());
+      if (isLinked)
+        openSnackbar(SnackbarMessage(
+          title: "Linked",
+          description: getTransactionLabelSync(
+              subscription!.entry, subscriptionCategory),
+          icon: Icons.check_circle_rounded,
+        ));
+    } catch (e) {
+      openSnackbar(SnackbarMessage(
+        title: "Not saved",
+        description: e.toString(),
+        icon: Icons.warning_amber_rounded,
+      ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final TransactionCategory? category =
-        suggestion?.subCategory ?? suggestion?.category;
+        subscriptionCategory ?? suggestion?.subCategory ?? suggestion?.category;
     return _MovementCard(
       entry: entry,
       name: displayBankName(entry.movement.rawName),
       category: category,
       icon: Icons.question_mark_rounded,
-      details:
-          category == null ? "Tap to choose" : "Suggested: " + category.name,
-      tag: isPossibleDuplicate ? "Possible duplicate" : null,
+      details: subscription != null
+          ? getTransactionLabelSync(subscription!.entry, subscriptionCategory) +
+              ", " +
+              getWordedDateShort(subscription!.entry.dateCreated,
+                  showTodayTomorrow: false)
+          : category == null
+              ? "Tap to choose"
+              : "Suggested: " + category.name,
+      tag: subscription != null
+          ? subscriptionTag(subscription!)
+          : isPossibleDuplicate
+              ? "Possible duplicate"
+              : null,
+      isWarning: subscription == null,
+      trailing: subscription == null
+          ? null
+          : _CardButton(label: "Link", onTap: () => link(context)),
       onTap: () {
         final TransactionWallet? wallet =
             Provider.of<AllWallets>(context, listen: false)
@@ -328,6 +386,7 @@ class _WaitingMovement extends StatelessWidget {
             wallet: wallet,
             suggestion: suggestion,
             isPossibleDuplicate: isPossibleDuplicate,
+            subscription: subscription,
           ),
           fullSnap: true,
         );
@@ -384,25 +443,36 @@ class _HandledMovement extends StatelessWidget {
               ),
       trailing: entry.canRestore == false
           ? null
-          : Padding(
-              padding: const EdgeInsetsDirectional.only(top: 5),
-              child: Button(
-                label: "restore".tr(),
-                fontSize: 13,
-                padding: EdgeInsetsDirectional.symmetric(
-                    horizontal: 13, vertical: 7),
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                textColor: Theme.of(context).colorScheme.onSecondaryContainer,
-                onTap: () async {
-                  await database.restoreBankMovement(entry);
-                  openSnackbar(SnackbarMessage(
-                    title: "Back in the inbox",
-                    description: displayBankName(entry.movement.rawName),
-                    icon: Icons.undo_rounded,
-                  ));
-                },
-              ),
+          : _CardButton(
+              label: "restore".tr(),
+              onTap: () async {
+                await database.restoreBankMovement(entry);
+                openSnackbar(SnackbarMessage(
+                  title: "Back in the inbox",
+                  description: displayBankName(entry.movement.rawName),
+                  icon: Icons.undo_rounded,
+                ));
+              },
             ),
     );
   }
+}
+
+class _CardButton extends StatelessWidget {
+  const _CardButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(top: 5),
+        child: Button(
+          label: label,
+          fontSize: 13,
+          padding: EdgeInsetsDirectional.symmetric(horizontal: 13, vertical: 7),
+          color: Theme.of(context).colorScheme.secondaryContainer,
+          textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+          onTap: onTap,
+        ),
+      );
 }

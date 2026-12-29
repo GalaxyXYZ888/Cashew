@@ -187,6 +187,22 @@ class CategorySuggester {
   );
 }
 
+/// The entries a subscription makes share this part of their pk, see
+/// updatePredictableKey
+String subscriptionSeries(String transactionPk) =>
+    transactionPk.split("::predict::").first;
+
+/// The bank often takes the money of a subscription days after it was paid. The
+/// entry is there already, on the right day
+class SubscriptionMatch {
+  SubscriptionMatch(this.entry,
+      {required this.isSameAmount, required this.isFromLastTime});
+  final Transaction entry;
+  final bool isSameAmount;
+  // This name of the bank was this subscription before, so the price can differ
+  final bool isFromLastTime;
+}
+
 class BankMovementAlreadyHandled implements Exception {
   @override
   String toString() => "This movement was already handled.";
@@ -283,7 +299,78 @@ WHERE m.status = 0
     ).watch().map((rows) => rows.map((row) => row.read<String>("pk")).toSet());
   }
 
-  /// The entries [movement] can be linked to, the closest date first
+  // A paid subscription around the date, with any amount
+  static const String _subscriptionEntry = """
+FROM bank_movements AS m
+JOIN bank_accounts AS a ON a.bank_account_pk = m.bank_account_fk
+JOIN transactions AS t ON t.wallet_fk = a.wallet_fk AND t.paid = 1
+  AND t.type IN (1, 2) AND t.is_transfer = 0 AND t.amount * m.amount > 0
+WHERE m.status = 0 AND $_daysApart <= 7.5 * 86400
+  AND t.transaction_pk NOT IN (SELECT transaction_fk FROM bank_movements
+    WHERE transaction_fk IS NOT NULL AND status = 1)
+""";
+
+  /// The waiting movements that look like a subscription that is in the app: the
+  /// same amount, or a name that was this subscription before. An entry is only
+  /// suggested for the movement that fits best
+  Stream<Map<String, SubscriptionMatch>> watchSubscriptionMatches() {
+    return customSelect(
+      "SELECT t.*, m.bank_movement_pk AS movement_pk, "
+      "m.raw_name AS movement_name, m.amount AS movement_amount, "
+      "$_daysApart AS seconds_apart $_subscriptionEntry",
+      readsFrom: {bankMovements, bankAccounts, transactions},
+    ).watch().asyncMap((rows) async {
+      if (rows.isEmpty) return {};
+      final Set<(String, String)> known = {
+        for (BankMovement movement in await (select(bankMovements)
+              ..where((m) =>
+                  m.status.equalsValue(BankMovementStatus.approved) &
+                  m.transactionFk.isNotNull()))
+            .get())
+          if (bankNameForMatching(movement.rawName) != null)
+            (
+              bankNameForMatching(movement.rawName)!,
+              subscriptionSeries(movement.transactionFk!)
+            )
+      };
+      final List<(String, SubscriptionMatch, int)> found = [];
+      for (QueryRow row in rows) {
+        final Transaction entry = await transactions.mapFromRow(row);
+        final SubscriptionMatch match = SubscriptionMatch(
+          entry,
+          isSameAmount:
+              (entry.amount - row.read<double>("movement_amount")).abs() <
+                  0.005,
+          isFromLastTime: known.contains((
+            bankNameForMatching(row.read<String>("movement_name")),
+            subscriptionSeries(entry.transactionPk)
+          )),
+        );
+        if (match.isSameAmount || match.isFromLastTime)
+          found.add((
+            row.read<String>("movement_pk"),
+            match,
+            row.read<int>("seconds_apart")
+          ));
+      }
+      int rank(SubscriptionMatch match) =>
+          (match.isFromLastTime ? 0 : 2) + (match.isSameAmount ? 0 : 1);
+      found.sort((a, b) =>
+          rank(a.$2) != rank(b.$2) ? rank(a.$2) - rank(b.$2) : a.$3 - b.$3);
+      final Map<String, SubscriptionMatch> best = {};
+      final Set<String> used = {};
+      for (final (String movementPk, SubscriptionMatch match, _) in found) {
+        if (best.containsKey(movementPk) ||
+            used.contains(match.entry.transactionPk)) continue;
+        best[movementPk] = match;
+        used.add(match.entry.transactionPk);
+      }
+      return best;
+    });
+  }
+
+  /// The entries [movement] can be linked to, the closest date first, then the
+  /// subscriptions with another amount
   Future<List<Transaction>> getEntriesLikeMovement(BankMovement movement,
       {int days = 31}) async {
     final List<QueryRow> rows = await customSelect(
@@ -294,7 +381,13 @@ WHERE m.status = 0
         Variable.withInt(days)
       ],
     ).get();
-    return Future.wait(rows.map((row) => transactions.mapFromRow(row)));
+    final List<QueryRow> subscriptions = await customSelect(
+      "SELECT t.* $_subscriptionEntry AND m.bank_movement_pk = ? "
+      "AND ABS(t.amount - m.amount) >= 0.005 ORDER BY $_daysApart",
+      variables: [Variable.withString(movement.bankMovementPk)],
+    ).get();
+    return Future.wait(
+        [...rows, ...subscriptions].map((row) => transactions.mapFromRow(row)));
   }
 
   /// The categories used most in the last months, for the quick choices
@@ -358,10 +451,34 @@ WHERE m.status = 0
     });
   }
 
-  /// "Already added": uses an entry that is there. The entry doesn't change
-  Future<void> linkBankMovement(BankMovement movement, String transactionPk) =>
-      _handle(movement, BankMovementStatus.approved,
+  /// "Already added": uses an entry that is there. The entry only changes with
+  /// [updateAmount]: it gets the amount of the bank, and so do the next ones of
+  /// its subscription. Its date never changes
+  Future<void> linkBankMovement(BankMovement movement, String transactionPk,
+      {bool updateAmount = false}) {
+    return transaction(() async {
+      await _handle(movement, BankMovementStatus.approved,
           transactionPk: transactionPk, isLinked: true);
+      if (updateAmount == false) return;
+      final Transaction entry = await getTransactionFromPk(transactionPk);
+      final String series = subscriptionSeries(transactionPk);
+      final List<Transaction> later = (await (select(transactions)
+                ..where((t) =>
+                    t.transactionPk.like("%::predict::%") &
+                    t.dateCreated.isBiggerThanValue(entry.dateCreated)))
+              .get())
+          .where((t) => subscriptionSeries(t.transactionPk) == series)
+          .toList();
+      for (Transaction changed in [
+        entry,
+        // A later one that was paid already knows the price better
+        if (later.every((t) => t.paid == false)) ...later,
+      ])
+        if (await createOrUpdateTransaction(
+                changed.copyWith(amount: movement.amount)) ==
+            null) throw "This amount can't be saved.";
+    });
+  }
 
   Future<void> ignoreBankMovement(BankMovement movement) =>
       _handle(movement, BankMovementStatus.ignored);

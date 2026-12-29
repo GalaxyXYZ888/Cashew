@@ -302,6 +302,111 @@ void main() {
     });
   });
 
+  group("subscriptions", () {
+    // One that is paid on the 22nd, with the next one waiting
+    Future<void> addSubscription(
+        {double amount = -5, String pk = "sub"}) async {
+      for (final (int number, int month) in [(1, 12), (2, 13)])
+        await database.createOrUpdateTransaction(transaction(
+                "$pk::predict::$number", amount,
+                date: DateTime(2026, month, 22, 21), paid: number == 1)
+            .copyWith(type: Value(TransactionSpecialType.subscription)));
+    }
+
+    // The bank books it later, with a code that changes every month
+    Future<BankMovement> addLater(String pk, double amount,
+            {String name = "TPA-INVENTED TV A1B2", int month = 12}) =>
+        addMovement(pk, amount,
+            name: name,
+            date: DateTime(2026, month, 24),
+            value: DateTime(2026, month, 20));
+
+    Future<Map<String, SubscriptionMatch>> matches() =>
+        database.watchSubscriptionMatches().first;
+
+    Future<void> payNext() async => database.createOrUpdateTransaction(
+        (await database.getTransactionFromPk("sub::predict::2"))
+            .copyWith(paid: true));
+
+    test("suggested with the same amount, linking keeps the day", () async {
+      await addSubscription();
+      final BankMovement movement = await addLater("m", -5);
+      final SubscriptionMatch match = (await matches())["m"]!;
+      expect(
+          (match.entry.transactionPk, match.isSameAmount, match.isFromLastTime),
+          ("sub::predict::1", true, false));
+      final Transaction before = match.entry;
+      await database.linkBankMovement(movement, before.transactionPk);
+      expect(await database.getTransactionFromPk(before.transactionPk), before);
+      expect(await numberOfTransactions(), 2);
+      expect(await matches(), isEmpty);
+    });
+
+    test("another amount only after it was linked once", () async {
+      await addSubscription();
+      final BankMovement first = await addLater("first", -6);
+      expect(await matches(), isEmpty);
+      // By hand it can be chosen
+      expect(
+          (await database.getEntriesLikeMovement(first))
+              .map((t) => t.transactionPk),
+          ["sub::predict::1"]);
+      await database.linkBankMovement(first, "sub::predict::1");
+      await payNext();
+      await addLater("next", -7, name: "TPA-INVENTED TV Z9Y8", month: 13);
+      await addLater("other", -7, name: "TPA-OTHER", month: 13);
+      final Map<String, SubscriptionMatch> found = await matches();
+      expect(found.keys, ["next"]);
+      expect(found["next"]!.entry.transactionPk, "sub::predict::2");
+      expect(found["next"]!.isFromLastTime, true);
+    });
+
+    test("the known name wins from the same amount", () async {
+      await addSubscription();
+      await database.linkBankMovement(
+          await addLater("first", -5), "sub::predict::1");
+      await payNext();
+      await addLater("coffee", -5, name: "TPA-CAFE", month: 13);
+      await addLater("next", -7, month: 13);
+      expect((await matches()).keys, ["next"]);
+    });
+
+    test("the new price goes to this one and the next, not to others",
+        () async {
+      await addSubscription();
+      await addSubscription(pk: "other");
+      await database.linkBankMovement(
+          await addLater("m", -6), "sub::predict::1",
+          updateAmount: true);
+      Future<double> amount(String pk) async =>
+          (await database.getTransactionFromPk(pk)).amount;
+      expect(await amount("sub::predict::1"), -6);
+      expect(await amount("sub::predict::2"), -6);
+      expect(await amount("other::predict::1"), -5);
+      expect(await amount("other::predict::2"), -5);
+      expect(
+          (await database.getTransactionFromPk("sub::predict::1")).dateCreated,
+          DateTime(2026, 12, 22, 21));
+    });
+
+    test("an old one doesn't change a later one that was paid", () async {
+      await addSubscription();
+      await payNext();
+      await database.linkBankMovement(
+          await addLater("m", -6), "sub::predict::1",
+          updateAmount: true);
+      expect(
+          (await database.getTransactionFromPk("sub::predict::2")).amount, -5);
+    });
+
+    test("not for one that isn't paid, or money coming in", () async {
+      await addSubscription();
+      await addLater("income", 5);
+      await addLater("early", -5, month: 13);
+      expect(await matches(), isEmpty);
+    });
+  });
+
   group("suggested category", () {
     test("the one used last for the same shop", () async {
       final BankMovement first = await addMovement("a", -5);
