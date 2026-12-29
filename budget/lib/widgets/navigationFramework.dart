@@ -27,6 +27,7 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
+import 'package:budget/struct/bankSync.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/navBarIconsData.dart';
@@ -409,6 +410,8 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       initializeLocalizedMonthNames();
 
       if (entireAppLoaded == false) {
+        // Goes on by itself while the app is used
+        bankSync.sync(automatic: true);
         await runAllCloudFunctions(context);
       }
 

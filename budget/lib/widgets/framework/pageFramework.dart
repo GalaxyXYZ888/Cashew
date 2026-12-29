@@ -74,6 +74,8 @@ class PageFramework extends StatefulWidget {
     this.backButtonOpacity,
     this.forceBackgroundColors = false,
     this.scrollbar = true,
+    this.onPullDownToRefresh,
+    this.getPullDownText,
   }) : super(key: key);
 
   final String title;
@@ -98,6 +100,9 @@ class PageFramework extends StatefulWidget {
   final Color? textColor;
   final bool dragDownToDismiss;
   final bool dragDownToDismissEnabled;
+  // Refreshes this page when it's pulled down, instead of the usual sync
+  final Future<void> Function()? onPullDownToRefresh;
+  final String Function()? getPullDownText;
   final bool backSwipeToDismissEnabled;
   final VoidCallback? onBackButton;
   final VoidCallback? onDragDownToDismiss;
@@ -781,7 +786,14 @@ class PageFrameworkState extends State<PageFramework>
       },
     );
 
-    if (backButtonEnabled == false) {
+    if (widget.onPullDownToRefresh != null) {
+      return PullDownToRefreshSync(
+        child: childListener,
+        scrollController: _scrollController,
+        onRefresh: widget.onPullDownToRefresh,
+        getText: widget.getPullDownText,
+      );
+    } else if (backButtonEnabled == false) {
       return PullDownToRefreshSync(
         child: childListener,
         scrollController: _scrollController,

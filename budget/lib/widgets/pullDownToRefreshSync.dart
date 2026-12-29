@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/struct/bankSync.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -13,7 +14,11 @@ import 'package:timer_builder/timer_builder.dart';
 
 bool enableSwipeDownToRefresh(BuildContext context) {
   return selectingTransactionsActive == 0 &&
-      runningCloudFunctions == false &&
+      (canSyncBackups() || bankSync.hasKey);
+}
+
+bool canSyncBackups() {
+  return runningCloudFunctions == false &&
       appStateSettings["hasSignedIn"] != false &&
       appStateSettings["backupSync"] == true &&
       googleUser != null;
@@ -25,12 +30,17 @@ class PullDownToRefreshSync extends StatefulWidget {
     required this.child,
     required this.scrollController,
     this.checkEnabled,
+    this.onRefresh,
+    this.getText,
     Key? key,
   }) : super(key: key);
 
   final Widget child;
   final ScrollController scrollController;
   final bool Function()? checkEnabled;
+  // Without these it syncs everything
+  final Future<void> Function()? onRefresh;
+  final String Function()? getText;
 
   @override
   State<PullDownToRefreshSync> createState() => _PullDownToRefreshSyncState();
@@ -86,7 +96,9 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
 
   _onPointerMove(PointerMoveEvent ptr) {
     if ((widget.checkEnabled == null || widget.checkEnabled!()) &&
-        enableSwipeDownToRefresh(context)) {
+        (widget.onRefresh != null
+            ? selectingTransactionsActive == 0
+            : enableSwipeDownToRefresh(context))) {
       if (swipeDownToRefresh) {
         if (totalDragX > totalDragXToCancel) return;
         totalDragY = totalDragY + ptr.delta.dy * speed;
@@ -131,7 +143,12 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
 
   _refreshSync() async {
     _animationController.reverse();
-    if (runningCloudFunctions == false) {
+    if (widget.onRefresh != null) {
+      await widget.onRefresh!();
+      return;
+    }
+    bankSync.sync();
+    if (canSyncBackups()) {
       await runAllCloudFunctions(context);
     }
   }
@@ -200,7 +217,8 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
                             textColor: getColor(context, "textLight"),
                             fontSize: 13,
                             maxLines: 3,
-                            text: "synced".tr().capitalizeFirst +
+                            text: widget.getText?.call() ??
+                                "synced".tr().capitalizeFirst +
                                 " " +
                                 (dateTimeLastSynced == null
                                     ? "never".tr()

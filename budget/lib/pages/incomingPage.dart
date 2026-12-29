@@ -2,7 +2,9 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/bankPage.dart';
 import 'package:budget/struct/bankInbox.dart';
+import 'package:budget/struct/bankSync.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -60,7 +62,22 @@ class _IncomingPageState extends State<IncomingPage> {
     return PageFramework(
       title: "Incoming",
       dragDownToDismiss: true,
+      // Pulling down updates instead
+      dragDownToDismissEnabled: false,
+      onPullDownToRefresh: () => bankSync.sync(),
+      getPullDownText: () => bankSync.account?.lastSync == null
+          ? "Update"
+          : "Updated ${getTimeAgo(bankSync.account!.lastSync!).toLowerCase()}",
+      actions: [
+        IconButton(
+          tooltip: bankShownName,
+          padding: EdgeInsetsDirectional.all(15),
+          onPressed: () => pushRoute(context, BankPage()),
+          icon: Icon(Icons.account_balance_rounded),
+        ),
+      ],
       slivers: [
+        SliverToBoxAdapter(child: BankStatusLine()),
         StreamBuilder<List<BankMovementEntry>>(
           stream: movements,
           builder: (context, snapshot) {

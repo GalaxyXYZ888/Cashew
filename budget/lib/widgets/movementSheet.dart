@@ -75,8 +75,8 @@ class ArrowAmount extends StatelessWidget {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
+class SheetLabel extends StatelessWidget {
+  const SheetLabel(this.text, {super.key});
   final String text;
 
   @override
@@ -261,7 +261,7 @@ class TransferChoices extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Label(isIncome ? "From which account?" : "To which account?"),
+        SheetLabel(isIncome ? "From which account?" : "To which account?"),
         AccountChoiceChips(
           selected: otherWallet,
           onSelected: onOtherWallet,
@@ -281,7 +281,7 @@ class TransferChoices extends StatelessWidget {
               ),
             ),
           ),
-        _Label("Category (optional)"),
+        SheetLabel("Category (optional)"),
         CategoryChoiceChips(
           category: category,
           subCategory: subCategory,
@@ -559,7 +559,7 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
               },
             )
           else ...[
-            _Label(widget.suggestion == null
+            SheetLabel(widget.suggestion == null
                 ? "Category"
                 : widget.suggestion!.isFromLastTime
                     ? "Category (suggested: same as last time)"
@@ -576,7 +576,7 @@ class _IncomingMovementSheetState extends State<IncomingMovementSheet> {
               isTransfer: false,
             ),
           ],
-          _Label("Bank text: " + movement.rawName.trim()),
+          SheetLabel("Bank text: " + movement.rawName.trim()),
           Padding(
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
             child: Column(
