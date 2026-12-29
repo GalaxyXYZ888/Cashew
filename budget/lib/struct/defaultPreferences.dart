@@ -127,8 +127,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "AutoTransactions-canReadEmails": false,
     "notificationScanningDebug": false,
     "notificationScanning": false,
-    "accountColorfulAmountsWithArrows": false,
-    "netTotalsColorful": false,
+    "accountColorfulAmountsWithArrows": true,
+    "netTotalsColorful": true,
     "EmailAutoTransactions-amountOfEmails": 10,
     "autoBackups": true,
     "autoBackupsFrequency": 3, //in days
@@ -334,6 +334,15 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
 }
 
 enum AppAnimations { all, minimal, disabled }
+
+// These were off by default before, and that value is saved on existing installs
+// and in imported files. Turn them on once, so they can still be turned off
+void turnOnColorfulTotalsOnce() {
+  if (appStateSettings["turnedOnColorfulTotals"] == true) return;
+  appStateSettings["turnedOnColorfulTotals"] = true;
+  appStateSettings["accountColorfulAmountsWithArrows"] = true;
+  appStateSettings["netTotalsColorful"] = true;
+}
 
 Future attemptToMigrateSetLongTermLoansAmountTo0() async {
   try {
