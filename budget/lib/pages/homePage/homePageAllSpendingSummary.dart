@@ -142,8 +142,9 @@ Future openAllSpendingSettings(BuildContext context) {
   );
 }
 
-// Whether transfers count in the expense or income card, and in the page that
-// opens from it. Nothing else is affected
+// Whether transfers count in the expense or income card, in the page that opens
+// from it, and in the home page list and graph when expense or income is
+// selected. Nothing else is affected
 class IncludeTransfersSwitch extends StatelessWidget {
   const IncludeTransfersSwitch({
     required this.isIncome,

@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/budgetPage.dart';
+import 'package:budget/pages/homePage/homeTransactions.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -25,25 +26,8 @@ class HomePageLineGraph extends StatelessWidget {
   final int selectedSlidingSelector;
   @override
   Widget build(BuildContext context) {
-    SearchFilters searchFilters = SearchFilters(
-      expenseIncome:
-          appStateSettings["homePageTransactionsListIncomeAndExpenseOnly"] ==
-                  true
-              ? [
-                  if (selectedSlidingSelector == 2) ExpenseIncome.expense,
-                  if (selectedSlidingSelector == 3) ExpenseIncome.income
-                ]
-              : [],
-      positiveCashFlow:
-          appStateSettings["homePageTransactionsListIncomeAndExpenseOnly"] ==
-                  false
-              ? selectedSlidingSelector == 2
-                  ? false
-                  : selectedSlidingSelector == 3
-                      ? true
-                      : null
-              : null,
-    );
+    SearchFilters searchFilters =
+        getHomePageSelectorFilters(selectedSlidingSelector);
     return KeepAliveClientMixin(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(bottom: 13),

@@ -1,5 +1,6 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
+import 'package:budget/pages/homePage/homeTransactions.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -69,6 +70,11 @@ Future<Set<String>> search(SearchFilters filters) async => (await database
         .first)
     .map((t) => t.transaction.transactionPk)
     .toSet();
+
+Matcher _same((Set<String>, double) expected) =>
+    isA<(Set<String>, double)>()
+        .having((tab) => tab.$1, "list", expected.$1)
+        .having((tab) => tab.$2, "total", expected.$2);
 
 Future<Transaction> get(String pk) => database.getTransactionFromPk(pk);
 
@@ -268,6 +274,37 @@ void main() {
       expect(await page(ExpenseIncome.expense, true), {"lunch", "out"});
       expect(await page(ExpenseIncome.income, false), {"pay"});
       expect(await page(ExpenseIncome.income, true), {"pay", "in"});
+    });
+
+    test("changes the home page selector's list and graph", () async {
+      await addTransfer();
+      // The selector's tabs: 1 is all, 2 is expense, 3 is income
+      Future<(Set<String>, double)> tab(int index) async {
+        final SearchFilters filters = getHomePageSelectorFilters(index);
+        return (await search(filters), await walletTotal(filters: filters));
+      }
+
+      const (Set<String>, double) all = ({"lunch", "pay", "out", "in"}, 990);
+      appStateSettings["homePageTransactionsListIncomeAndExpenseOnly"] = true;
+      expect(await tab(1), _same(all));
+      expect(await tab(2), _same(({"lunch"}, -10)));
+      expect(await tab(3), _same(({"pay"}, 1000)));
+
+      appStateSettings["transfersCountAsExpense"] = true;
+      expect(await tab(1), _same(all));
+      expect(await tab(2), _same(({"lunch", "out"}, -210)));
+      expect(await tab(3), _same(({"pay"}, 1000)));
+
+      appStateSettings["transfersCountAsExpense"] = false;
+      appStateSettings["transfersCountAsIncome"] = true;
+      expect(await tab(1), _same(all));
+      expect(await tab(2), _same(({"lunch"}, -10)));
+      expect(await tab(3), _same(({"pay", "in"}, 1200)));
+
+      // Outgoing and incoming don't use the switches
+      appStateSettings["homePageTransactionsListIncomeAndExpenseOnly"] = false;
+      expect(await tab(2), _same(({"lunch", "out"}, -210)));
+      expect(await tab(3), _same(({"pay", "in"}, 1200)));
     });
 
     test("leaves out balance corrections and loan payments", () async {
