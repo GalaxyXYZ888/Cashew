@@ -599,7 +599,6 @@ class DebugPage extends StatelessWidget {
                         insert: true,
                         Transaction(
                           isTransfer: false,
-                          countInTotals: true,
                           transactionPk: "-1",
                           name: "Test" + randomDouble[i].toString(),
                           amount: randomInt[i].toDouble(),

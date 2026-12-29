@@ -270,9 +270,10 @@ ConversionReport _copyAll(String sourcePath, String targetPath,
       report.copiedRows[table] = copied;
     }
 
-    // This file never goes through the migration that does this
+    // This file never goes through the migrations that do this
     db.execute(markBalanceCorrectionsAsTransfers);
     _clearBrokenTransferLinks(db, report);
+    db.execute(linkOldTransferSides);
     _convertSettings(db, report, defaultSettings);
     db.execute("COMMIT");
     db.execute("DETACH DATABASE source");

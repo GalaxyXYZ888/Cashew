@@ -1,5 +1,7 @@
+import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/homePage/homePageAllSpendingSummary.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
@@ -27,10 +29,15 @@ int roundToNearestNextFifthYear(int year) {
 }
 
 class TransactionsSearchPage extends StatefulWidget {
-  const TransactionsSearchPage({this.initialFilters, Key? key})
-      : super(key: key);
+  const TransactionsSearchPage({
+    this.initialFilters,
+    this.showIncludeTransfersSwitch = false,
+    Key? key,
+  }) : super(key: key);
 
   final SearchFilters? initialFilters;
+  // For the pages of the income and expense cards on the home page
+  final bool showIncludeTransfersSwitch;
 
   @override
   State<TransactionsSearchPage> createState() => TransactionsSearchPageState();
@@ -157,6 +164,16 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
 
   @override
   Widget build(BuildContext context) {
+    // The switch belongs to either expense or income, so it's hidden while the
+    // filters show both
+    final bool showIncludeTransfersSwitch = widget.showIncludeTransfersSwitch &&
+        searchFilters.expenseIncome.length == 1;
+    final bool isIncome =
+        searchFilters.expenseIncome.contains(ExpenseIncome.income);
+    searchFilters.includeTransfers = showIncludeTransfersSwitch &&
+        appStateSettings[
+                IncludeTransfersSwitch.settingKey(isIncome: isIncome)] ==
+            true;
     return WillPopScope(
       onWillPop: () async {
         if ((globalSelectedID.value["TransactionsSearch"] ?? []).length > 0) {
@@ -302,6 +319,22 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
               ),
             ),
           ),
+          if (showIncludeTransfersSwitch)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: 18 + getHorizontalPaddingConstrained(context),
+                  end: 18 + getHorizontalPaddingConstrained(context),
+                  top: 5,
+                  bottom: 8,
+                ),
+                child: IncludeTransfersSwitch(
+                  key: ValueKey(isIncome),
+                  isIncome: isIncome,
+                  onChanged: () => setState(() {}),
+                ),
+              ),
+            ),
           Builder(builder: (context) {
             Widget dateRangeWidget = Tappable(
               borderRadius: 10,

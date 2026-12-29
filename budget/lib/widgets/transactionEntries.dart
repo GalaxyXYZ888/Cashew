@@ -281,6 +281,9 @@ class _TransactionEntriesState extends State<TransactionEntries> {
               isTotalOfCategory(widget.searchFilters,
                   categoryFks: widget.categoryFks);
 
+          final bool includeTransfers =
+              widget.searchFilters?.includeTransfers == true;
+
           List<TransactionWithCategory> transactionListForDay = [];
           double totalSpentForDay = 0;
           double totalSpentForDayWithBalanceCorrection = 0;
@@ -303,7 +306,8 @@ class _TransactionEntriesState extends State<TransactionEntries> {
               // Include balance correction when calculating the net, except for
               // the net of a category
               if (transactionWithCategory.transaction.paid &&
-                  (transactionWithCategory.transaction.countInTotals ||
+                  (transactionWithCategory.transaction.isTransfer == false ||
+                      includeTransfers ||
                       isCategoryTotal == false)) {
                 totalSpentForDayWithBalanceCorrection +=
                     transactionWithCategory.transaction.amount *
@@ -312,7 +316,8 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                             transactionWithCategory.transaction.walletFk));
               }
               if (transactionWithCategory.transaction.paid &&
-                  transactionWithCategory.transaction.countInTotals) {
+                  (transactionWithCategory.transaction.isTransfer == false ||
+                      includeTransfers)) {
                 double amountForDay =
                     transactionWithCategory.transaction.amount *
                         (amountRatioToPrimaryCurrencyGivenPk(

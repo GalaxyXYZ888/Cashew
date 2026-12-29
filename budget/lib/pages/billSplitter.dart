@@ -1543,7 +1543,6 @@ Future<bool> generateLoanTransactionsFromBillSummary(
         insert: true,
         Transaction(
           isTransfer: false,
-          countInTotals: true,
           transactionPk: "-1",
           name: isThePayee || associatedPersonLoan != null
               ? billName.trim()

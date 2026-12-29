@@ -993,7 +993,6 @@ Future<String?> createCorrectionTransaction(
   String? pairedTransactionFk,
   String? objectiveLoanPk,
   MainAndSubcategory? category,
-  bool countInTotals = false,
 }) async {
   await initializeBalanceCorrectionCategory();
 
@@ -1009,7 +1008,6 @@ Future<String?> createCorrectionTransaction(
       categoryFk: category?.main?.categoryPk ?? balanceCorrectionCategoryPk,
       subCategoryFk: category?.sub?.categoryPk,
       isTransfer: true,
-      countInTotals: countInTotals,
       walletFk: wallet.walletPk,
       dateCreated: dateTime ?? DateTime.now(),
       income: amount > 0,
@@ -1072,13 +1070,8 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           : Provider.of<AllWallets>(context, listen: false)
               .indexedByPk[appStateSettings["selectedWalletPk"]];
 
-  // The global one changes when the category picker opens
-  final sheetController = bottomSheetControllerGlobal;
-
   // Shared by both sides of the transfer
   MainAndSubcategory? selectedCategory;
-  bool countAsExpense = false;
-  bool countAsIncome = false;
 
   // double transferFee = 0;
 
@@ -1099,109 +1092,6 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               ? null
               : result;
     });
-    // Make room for the switches, after they are expanded
-    Future.delayed(Duration(milliseconds: 400), () {
-      if (mounted)
-        sheetController.snapToExtent(0, duration: Duration(milliseconds: 400));
-    });
-  }
-
-  Widget categorySelector() {
-    final TransactionCategory? category =
-        selectedCategory?.sub ?? selectedCategory?.main;
-    return Column(
-      children: [
-        Tappable(
-          color: getColor(context, "lightDarkAccentHeavyLight"),
-          borderRadius: 12,
-          onTap: selectCategory,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: category == null
-                      ? Icon(
-                          appStateSettings["outlinedIcons"]
-                              ? Icons.category_outlined
-                              : Icons.category_rounded,
-                          color: Theme.of(context).colorScheme.secondary,
-                        )
-                      : IgnorePointer(
-                          child: CategoryIcon(
-                            key: ValueKey(category.categoryPk),
-                            category: category,
-                            size: 22,
-                            sizePadding: 14,
-                            borderRadius: 10,
-                            margin: EdgeInsetsDirectional.zero,
-                          ),
-                        ),
-                ),
-                SizedBox(width: 10),
-                Expanded(
-                  child: TextFont(
-                    text: category == null
-                        ? "Category (optional)"
-                        : [
-                            selectedCategory!.main!.name,
-                            if (selectedCategory!.sub != null)
-                              selectedCategory!.sub!.name,
-                          ].join(" / "),
-                    fontSize: 17,
-                    maxLines: 2,
-                  ),
-                ),
-                if (category != null)
-                  IconButtonScaled(
-                    tooltip: "clear".tr(),
-                    iconData: Icons.close_rounded,
-                    iconSize: 18,
-                    scale: 1.5,
-                    onTap: () {
-                      setState(() {
-                        selectedCategory = null;
-                        countAsExpense = false;
-                        countAsIncome = false;
-                      });
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
-        AnimatedExpanded(
-          expand: category != null,
-          child: Column(
-            children: [
-              SizedBox(height: 7),
-              SelectCountTransferSide(
-                isIncome: false,
-                value: countAsExpense,
-                onSwitched: (value) {
-                  setState(() {
-                    countAsExpense = value;
-                  });
-                },
-              ),
-              SizedBox(height: 7),
-              SelectCountTransferSide(
-                isIncome: true,
-                value: countAsIncome,
-                onSwitched: (value) {
-                  setState(() {
-                    countAsIncome = value;
-                  });
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 
   @override
@@ -1320,7 +1210,6 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           getAmountRatioWalletTransferTo(allWallets, walletTo!.walletPk),
       walletTo!,
       category: selectedCategory,
-      countInTotals: isNegative ? countAsExpense : countAsIncome,
       note: note,
       dateTime: selectedDateTimeSetToNow.add(Duration(seconds: 1)),
       title: selectedTitle == ""
@@ -1337,7 +1226,6 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           getAmountRatioWalletTransferFrom(allWallets, walletFrom.walletPk),
       walletFrom,
       category: selectedCategory,
-      countInTotals: isNegative ? countAsIncome : countAsExpense,
       note: note,
       dateTime: selectedDateTimeSetToNow,
       title: selectedTitle == ""
@@ -1620,11 +1508,20 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
             },
             allowZero: true,
           ),
-          // Loan payments never count as income or expense
+          // Loan payments have no category
           if (widget.initialObjectiveLoanPk == null)
             Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 13),
-              child: categorySelector(),
+              child: TransferCategoryRow(
+                category: selectedCategory?.main,
+                subCategory: selectedCategory?.sub,
+                onTap: selectCategory,
+                onClear: () {
+                  setState(() {
+                    selectedCategory = null;
+                  });
+                },
+              ),
             ),
           Row(
             children: [

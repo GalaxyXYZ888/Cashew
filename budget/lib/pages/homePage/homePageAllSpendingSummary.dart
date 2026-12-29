@@ -9,6 +9,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/util/keepAliveClientMixin.dart';
 import 'package:budget/widgets/transactionsAmountBox.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -55,10 +56,15 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         cycleSettingsExtension: "AllSpendingSummary",
                         onlyIncomeAndExpense: true,
                         searchFilters:
-                            SearchFilters(walletPks: walletPks ?? []),
+                            SearchFilters(
+                          walletPks: walletPks ?? [],
+                          includeTransfers:
+                              appStateSettings["transfersCountAsExpense"] == true,
+                        ),
                       ),
                       textColor: getColor(context, "expenseAmount"),
                       openPage: TransactionsSearchPage(
+                        showIncludeTransfersSwitch: true,
                         initialFilters: SearchFilters().copyWith(
                           dateTimeRange: getDateTimeRangeForPassedSearchFilters(
                               cycleSettingsExtension: "AllSpendingSummary"),
@@ -84,10 +90,15 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         cycleSettingsExtension: "AllSpendingSummary",
                         onlyIncomeAndExpense: true,
                         searchFilters:
-                            SearchFilters(walletPks: walletPks ?? []),
+                            SearchFilters(
+                          walletPks: walletPks ?? [],
+                          includeTransfers:
+                              appStateSettings["transfersCountAsIncome"] == true,
+                        ),
                       ),
                       textColor: getColor(context, "incomeAmount"),
                       openPage: TransactionsSearchPage(
+                        showIncludeTransfersSwitch: true,
                         initialFilters: SearchFilters().copyWith(
                           dateTimeRange: getDateTimeRangeForPassedSearchFilters(
                               cycleSettingsExtension: "AllSpendingSummary"),
@@ -114,11 +125,55 @@ Future openAllSpendingSettings(BuildContext context) {
     PopupFramework(
       title: "income-and-expenses".tr(),
       subtitle: "applies-to-homepage".tr(),
-      child: WalletPickerPeriodCycle(
-        allWalletsSettingKey: "allSpendingSummaryAllWallets",
-        cycleSettingsExtension: "AllSpendingSummary",
-        homePageWidgetDisplay: HomePageWidgetDisplay.AllSpendingSummary,
+      child: Column(
+        children: [
+          IncludeTransfersSwitch(isIncome: false),
+          SizedBox(height: 7),
+          IncludeTransfersSwitch(isIncome: true),
+          SizedBox(height: 10),
+          WalletPickerPeriodCycle(
+            allWalletsSettingKey: "allSpendingSummaryAllWallets",
+            cycleSettingsExtension: "AllSpendingSummary",
+            homePageWidgetDisplay: HomePageWidgetDisplay.AllSpendingSummary,
+          ),
+        ],
       ),
     ),
   );
+}
+
+// Whether transfers count in the expense or income card, and in the page that
+// opens from it. Nothing else is affected
+class IncludeTransfersSwitch extends StatelessWidget {
+  const IncludeTransfersSwitch({
+    required this.isIncome,
+    this.onChanged,
+    super.key,
+  });
+  final bool isIncome;
+  final VoidCallback? onChanged;
+
+  static String settingKey({required bool isIncome}) =>
+      isIncome ? "transfersCountAsIncome" : "transfersCountAsExpense";
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsContainerSwitch(
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.compare_arrows_outlined
+          : Icons.compare_arrows_rounded,
+      title: isIncome
+          ? "Count transfers as income"
+          : "Count transfers as expense",
+      enableBorderRadius: true,
+      backgroundColor:
+          Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
+      initialValue: appStateSettings[settingKey(isIncome: isIncome)] == true,
+      onSwitched: (value) {
+        updateSettings(settingKey(isIncome: isIncome), value,
+            updateGlobalState: false, pagesNeedingRefresh: [0]);
+        onChanged?.call();
+      },
+    );
+  }
 }

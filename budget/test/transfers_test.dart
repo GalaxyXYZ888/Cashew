@@ -19,7 +19,7 @@ Transaction transaction(
   String wallet = "0",
   String? pair,
   bool isTransfer = false,
-  bool countInTotals = true,
+  String? loan,
 }) =>
     Transaction(
       transactionPk: pk,
@@ -34,27 +34,41 @@ Transaction transaction(
       paid: true,
       skipPaid: false,
       isTransfer: isTransfer,
-      countInTotals: countInTotals,
+      objectiveLoanFk: loan,
     );
 
 /// €200 from Bank ("0") to Savings account ("1"), saved the way
 /// TransferBalancePopup does it: first the incoming side, then the outgoing one
-Future<void> addTransfer({
-  String category = "savings",
-  bool countExpense = false,
-  bool countIncome = false,
-}) async {
+Future<void> addTransfer({String category = "savings", String? loan}) async {
   await database.createOrUpdateTransaction(transaction("in", 200,
-      wallet: "1",
-      category: category,
-      isTransfer: true,
-      countInTotals: countIncome));
+      wallet: "1", category: category, isTransfer: true));
   await database.createOrUpdateTransaction(transaction("out", -200,
-      pair: "in",
-      category: category,
-      isTransfer: true,
-      countInTotals: countExpense));
+      pair: "in", category: category, isTransfer: true, loan: loan));
 }
+
+/// The total and number of transactions of the income or expense card
+Future<(double, int)> card(ExpenseIncome type,
+    {required bool includeTransfers}) async {
+  final TotalWithCount total = (await database
+      .watchTotalWithCountOfWallet(
+        isIncome: type == ExpenseIncome.income,
+        allWallets: await wallets(),
+        onlyIncomeAndExpense: true,
+        searchFilters: SearchFilters(includeTransfers: includeTransfers),
+      )
+      .first)!;
+  return (total.total, total.count);
+}
+
+/// What the page that opens from the card lists
+Future<Set<String>> search(SearchFilters filters) async => (await database
+        .getTransactionCategoryWithDay(null, null,
+            budgetTransactionFilters: null,
+            memberTransactionFilters: null,
+            searchFilters: filters)
+        .first)
+    .map((t) => t.transaction.transactionPk)
+    .toSet();
 
 Future<Transaction> get(String pk) => database.getTransactionFromPk(pk);
 
@@ -172,7 +186,7 @@ void main() {
   });
   tearDown(() => database.close());
 
-  group("what each side adds to the totals", () {
+  group("transfers", () {
     const Map<String, double> before = {
       "expense": -10,
       "income": 1000,
@@ -180,146 +194,138 @@ void main() {
       "bank": 990,
       "savings account": 0,
     };
-    for (bool countExpense in [false, true])
-      for (bool countIncome in [false, true])
-        test("expense counted: $countExpense, income counted: $countIncome",
-            () async {
-          expect(await summary(), before);
-          await addTransfer(
-              countExpense: countExpense, countIncome: countIncome);
-          expect(await summary(), {
-            "expense": countExpense ? -210 : -10,
-            "income": countIncome ? 1200 : 1000,
-            "net worth": 990,
-            "bank": 790,
-            "savings account": 200,
-          });
+    for (String category in ["0", "savings"])
+      test("only change account balances, category $category", () async {
+        expect(await summary(), before);
+        await addTransfer(category: category);
+        expect(await summary(),
+            {...before, "bank": 790, "savings account": 200});
+        expect(await categoryTotals(isIncome: false), {"food": -10});
+        expect(await categoryTotals(isIncome: true), {"work": 1000});
+        // The net of the category, on pages filtered by it
+        expect(
+            await walletTotal(filters: SearchFilters(categoryPks: ["savings"])),
+            0);
 
-          expect(await categoryTotals(isIncome: false),
-              {"food": -10, if (countExpense) "savings": -200});
-          expect(await categoryTotals(isIncome: true),
-              {"work": 1000, if (countIncome) "savings": 200});
-
-          // The net of the category, on pages filtered by it
-          expect(await walletTotal(filters: SearchFilters(categoryPks: ["savings"])),
-              (countExpense ? -200 : 0) + (countIncome ? 200 : 0));
-
-          final Budget normal =
-              budget([BudgetTransactionFilters.defaultBudgetTransactionFilters]);
-          expect(await budgetTotal(normal), countExpense ? -210 : -10);
-          expect(await categoryTotals(isIncome: null, budget: normal),
-              {"food": -10, if (countExpense) "savings": -200});
-        });
-
-    test("without a category it works like before", () async {
-      await addTransfer(category: "0", countExpense: true, countIncome: true);
-      expect(await summary(), {
-        ...before,
-        "bank": 790,
-        "savings account": 200,
+        final Budget normal =
+            budget([BudgetTransactionFilters.defaultBudgetTransactionFilters]);
+        expect(await budgetTotal(normal), -10);
+        final Budget all = budget([
+          BudgetTransactionFilters.includeIncome,
+          BudgetTransactionFilters.includeBalanceCorrection,
+        ]);
+        expect(await budgetTotal(all), 990);
       });
-      for (String pk in ["in", "out"]) {
-        expect((await get(pk)).isTransfer, true);
-        expect((await get(pk)).countInTotals, false);
-      }
-    });
 
-    test("a budget that includes balance corrections includes every side",
-        () async {
-      await addTransfer(countExpense: true);
-      final Budget all = budget([
-        BudgetTransactionFilters.includeIncome,
-        BudgetTransactionFilters.includeBalanceCorrection,
-      ]);
-      expect(await budgetTotal(all), 990);
-      final Budget onlyCounted = budget([BudgetTransactionFilters.includeIncome]);
-      expect(await budgetTotal(onlyCounted), 790);
-    });
-
-    test("graphs leave out the side that doesn't count", () async {
-      await addTransfer(countExpense: true);
-      Future<double> graph({bool? isIncome, bool? removeCorrections}) async =>
+    test("graphs leave them out", () async {
+      await database.createOrUpdateTransaction(
+          transaction("out", -200, category: "savings", isTransfer: true));
+      Future<double> graph({bool? removeCorrections}) async =>
           calculatePoints(CalculatePointsParams(
             transactions: await database.select(database.transactions).get(),
             customStartDate: DateTime(2026, 12, 5),
             customEndDate: DateTime(2026, 12, 5),
             totalSpentBefore: 0,
-            isIncome: isIncome,
+            isIncome: null,
             removeBalanceCorrection: removeCorrections,
             allWallets: await wallets(),
             showCumulativeSpending: true,
             appStateSettingsPassed: appStateSettings,
             cycleThroughAllDays: true,
           )).last.y;
-      expect(await graph(), 990);
-      expect(await graph(removeCorrections: true), 790);
+      expect(await graph(), 790);
+      expect(await graph(removeCorrections: true), 990);
+    });
+
+    test("are listed under their category and as balance correction", () async {
+      await addTransfer();
+      expect(await search(SearchFilters(categoryPks: ["savings"])),
+          {"in", "out"});
+      expect(await search(SearchFilters(categoryPks: ["0"])), {"in", "out"});
     });
   });
 
-  group("listing", () {
-    Future<Set<String>> search(SearchFilters filters) async => (await database
-            .getTransactionCategoryWithDay(null, null,
-                budgetTransactionFilters: null,
-                memberTransactionFilters: null,
-                searchFilters: filters)
-            .first)
-        .map((t) => t.transaction.transactionPk)
-        .toSet();
+  group("the switch on the income and expense cards", () {
+    for (String category in ["0", "savings"])
+      test("adds every transfer to its own side, category $category", () async {
+        await addTransfer(category: category);
+        expect(await card(ExpenseIncome.expense, includeTransfers: false),
+            (-10, 1));
+        expect(await card(ExpenseIncome.expense, includeTransfers: true),
+            (-210, 2));
+        expect(await card(ExpenseIncome.income, includeTransfers: false),
+            (1000, 1));
+        expect(await card(ExpenseIncome.income, includeTransfers: true),
+            (1200, 2));
+      });
 
-    test("a side that doesn't count is still listed under its category",
-        () async {
-      await addTransfer(countExpense: true);
-      expect(await search(SearchFilters(categoryPks: ["savings"])),
-          {"in", "out"});
-      expect(await search(SearchFilters(expenseIncome: [ExpenseIncome.income])),
-          {"pay"});
-      expect(await search(SearchFilters(expenseIncome: [ExpenseIncome.expense])),
-          {"lunch", "out"});
-      // Whatever is in neither of those shows up as a balance correction
-      expect(await search(SearchFilters(categoryPks: ["0"])), {"in"});
+    test("changes what the page lists in the same way", () async {
+      await addTransfer();
+      Future<Set<String>> page(ExpenseIncome type, bool includeTransfers) =>
+          search(SearchFilters(
+              expenseIncome: [type], includeTransfers: includeTransfers));
+      expect(await page(ExpenseIncome.expense, false), {"lunch"});
+      expect(await page(ExpenseIncome.expense, true), {"lunch", "out"});
+      expect(await page(ExpenseIncome.income, false), {"pay"});
+      expect(await page(ExpenseIncome.income, true), {"pay", "in"});
+    });
+
+    test("leaves out balance corrections and loan payments", () async {
+      await database.createOrUpdateTransaction(
+          transaction("correction", -30, category: "0"));
+      await database.into(database.objectives).insert(
+          ObjectivesCompanion.insert(
+              objectivePk: Value("loan"),
+              name: "Invented loan",
+              amount: 500,
+              order: 0));
+      await addTransfer(category: "0", loan: "loan");
+      expect(
+          await card(ExpenseIncome.expense, includeTransfers: true), (-10, 1));
+      expect(
+          await card(ExpenseIncome.income, includeTransfers: true), (1000, 1));
+    });
+
+    test("is never cleared or saved with the filters", () {
+      final SearchFilters filters = SearchFilters(includeTransfers: true);
+      expect(filters.isClear(), true);
+      expect(filters.copyWith(walletPks: ["1"]).includeTransfers, true);
+      filters.clearSearchFilters();
+      expect(filters.includeTransfers, true);
+      expect(filters.getFilterString(), SearchFilters().getFilterString());
     });
   });
 
   group("the two sides", () {
-    test("share the category, but not whether they count", () async {
+    test("share the category", () async {
       await addTransfer(category: "0");
       await database.createOrUpdateTransaction((await get("out")).copyWith(
           categoryFk: "savings",
-          subCategoryFk: Value("pension"),
-          countInTotals: true));
+          subCategoryFk: Value("pension")));
       expect((await get("in")).categoryFk, "savings");
       expect((await get("in")).subCategoryFk, "pension");
-      expect((await get("in")).countInTotals, false);
-      expect((await get("out")).countInTotals, true);
 
       // And from the side that has no link of its own
       await database.createOrUpdateTransaction((await get("in"))
           .copyWith(categoryFk: "food", subCategoryFk: Value(null)));
       expect((await get("out")).categoryFk, "food");
       expect((await get("out")).subCategoryFk, isNull);
-      expect((await get("out")).countInTotals, true);
-      expect((await get("in")).countInTotals, false);
 
-      // Without a category neither side can count
       await database.createOrUpdateTransaction(
           (await get("in")).copyWith(categoryFk: "0"));
       expect((await get("out")).categoryFk, "0");
-      expect((await get("out")).countInTotals, false);
     });
 
     test("follow each other when many transactions are moved at once", () async {
-      await addTransfer(countExpense: true);
+      await addTransfer();
       await database.moveTransactionsToCategory(
           [await get("out"), await get("lunch")], "work", null, true);
       expect((await get("in")).categoryFk, "work");
-      expect((await get("in")).countInTotals, false);
-      expect((await get("out")).countInTotals, true);
       expect((await get("lunch")).isTransfer, false);
-      expect((await get("lunch")).countInTotals, true);
     });
 
-    test("updating both keeps each side's choice and direction", () async {
-      await addTransfer(countExpense: true);
+    test("updating both keeps the direction of each side", () async {
+      await addTransfer();
       final Transaction edited =
           (await get("out")).copyWith(amount: -300, categoryFk: "food");
       final Transaction? other =
@@ -331,7 +337,6 @@ void main() {
       expect(updated.amount, 300);
       expect(updated.categoryFk, "food");
       expect(updated.isTransfer, true);
-      expect(updated.countInTotals, false);
       expect(updated.pairedTransactionFk, isNull);
     });
 
@@ -360,16 +365,13 @@ void main() {
     });
   });
 
-  test("other transactions always count", () async {
-    await database.createOrUpdateTransaction(
-        transaction("wrong", -5, countInTotals: false));
-    expect((await get("wrong")).countInTotals, true);
+  test("everything in the balance correction category is a transfer",
+      () async {
     await database.createBatchTransactionsOnly([
       transaction("csv", -5, category: "0").toCompanion(true),
-      transaction("csv2", -5, countInTotals: false).toCompanion(true),
+      transaction("csv2", -5).toCompanion(true),
     ]);
     expect((await get("csv")).isTransfer, true);
-    expect((await get("csv")).countInTotals, false);
-    expect((await get("csv2")).countInTotals, true);
+    expect((await get("csv2")).isTransfer, false);
   });
 }

@@ -44,6 +44,7 @@ class SearchFilters {
     this.searchQuery,
     this.titleContains,
     this.noteContains,
+    this.includeTransfers = false,
   }) {
     walletPks = this.walletPks.isEmpty ? [] : this.walletPks;
     categoryPks = this.categoryPks.isEmpty ? [] : this.categoryPks;
@@ -88,6 +89,9 @@ class SearchFilters {
   String? searchQuery;
   String? titleContains;
   String? noteContains;
+  // Whether transfers count as income and expense. This is a setting of the page
+  // or card, not something to filter by, so it's never cleared or saved
+  bool includeTransfers;
 
   SearchFilters copyWith({
     List<String>? walletPks,
@@ -109,6 +113,7 @@ class SearchFilters {
     String? searchQuery,
     String? titleContains,
     String? noteContains,
+    bool? includeTransfers,
   }) {
     return SearchFilters(
       walletPks: walletPks ?? this.walletPks,
@@ -132,6 +137,7 @@ class SearchFilters {
       searchQuery: searchQuery ?? this.searchQuery,
       titleContains: titleContains ?? this.titleContains,
       noteContains: noteContains ?? this.noteContains,
+      includeTransfers: includeTransfers ?? this.includeTransfers,
     );
   }
 

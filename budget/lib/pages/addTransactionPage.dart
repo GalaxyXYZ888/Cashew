@@ -153,8 +153,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   late bool isAddedToLoanObjective =
       widget.selectedObjective?.type == ObjectiveType.loan ||
           widget.transaction?.objectiveLoanFk != null;
-  // Keeps the user's choice, even while another category is selected
-  late bool selectedCountInTotals = widget.transaction?.countInTotals ?? true;
   // bool isSettingUpBalanceTransfer = false;
 
   String? textAddTransaction = "add-transaction".tr();
@@ -496,7 +494,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               dateTimeModified: Value(null),
               categoryFk: isLinked ? "" : null,
               subCategoryFk: isLinked ? Value(null) : Value.absent(),
-              countInTotals: false,
               walletFk: "",
               name: "",
               note: "",
@@ -509,7 +506,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               dateTimeModified: Value(null),
               categoryFk: isLinked ? "" : null,
               subCategoryFk: isLinked ? Value(null) : Value.absent(),
-              countInTotals: false,
               walletFk: "",
               name: "",
               note: "",
@@ -715,7 +711,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       budgetFksExclude:
           selectedExcludedBudgetPks.isEmpty ? null : selectedExcludedBudgetPks,
       isTransfer: isTransfer,
-      countInTotals: selectedCountInTotals,
     );
 
     return database.applyTransferRules(createdTransaction);
@@ -1406,25 +1401,30 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   ),
                 ),
               ),
-              AnimatedExpanded(
-                expand: isTransfer &&
-                    isAddedToLoanObjective == false &&
-                    selectedCategory != null &&
-                    selectedCategory?.categoryPk != balanceCorrectionCategoryPk,
-                child: Padding(
+              if (isTransfer && isAddedToLoanObjective == false)
+                Padding(
                   padding: const EdgeInsetsDirectional.only(
                       start: 22, end: 22, top: 8, bottom: 5),
-                  child: SelectCountTransferSide(
-                    isIncome: selectedIncome,
-                    value: selectedCountInTotals,
-                    onSwitched: (value) {
-                      setState(() {
-                        selectedCountInTotals = value;
-                      });
+                  child: TransferCategoryRow(
+                    category: selectedCategory,
+                    subCategory: selectedSubCategory,
+                    onTap: () {
+                      selectCategorySequence(
+                        context,
+                        selectedCategory: selectedCategory,
+                        setSelectedCategory: setSelectedCategory,
+                        selectedSubCategory: selectedSubCategory,
+                        setSelectedSubCategory: setSelectedSubCategory,
+                        skipIfSet: false,
+                        selectedIncomeInitial: null,
+                      );
+                    },
+                    onClear: () async {
+                      setSelectedCategory(await database
+                          .getCategoryInstance(balanceCorrectionCategoryPk));
                     },
                   ),
                 ),
-              ),
               // Wallet picker is in Select Amount... consider removing?
               Provider.of<AllWallets>(context).list.length <= 1
                   ? SizedBox.shrink()
@@ -2275,34 +2275,80 @@ class SelectIncludeAmount extends StatelessWidget {
   }
 }
 
-// Whether one side of a transfer counts as an expense or as income
-class SelectCountTransferSide extends StatelessWidget {
-  const SelectCountTransferSide({
-    required this.isIncome,
-    required this.value,
-    required this.onSwitched,
+// The category of a transfer, shared by both sides
+class TransferCategoryRow extends StatelessWidget {
+  const TransferCategoryRow({
+    required this.category,
+    required this.subCategory,
+    required this.onTap,
+    required this.onClear,
     super.key,
   });
-  final bool isIncome;
-  final bool value;
-  final Function(bool) onSwitched;
+  final TransactionCategory? category;
+  final TransactionCategory? subCategory;
+  final VoidCallback onTap;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    return SettingsContainerSwitch(
-      icon: isIncome
-          ? appStateSettings["outlinedIcons"]
-              ? Icons.arrow_circle_down_outlined
-              : Icons.arrow_circle_down_rounded
-          : appStateSettings["outlinedIcons"]
-              ? Icons.arrow_circle_up_outlined
-              : Icons.arrow_circle_up_rounded,
-      title: isIncome ? "Count as income" : "Count as expense",
-      enableBorderRadius: true,
-      backgroundColor:
-          Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
-      initialValue: value,
-      onSwitched: onSwitched,
+    final TransactionCategory? category =
+        this.category?.categoryPk == balanceCorrectionCategoryPk
+            ? null
+            : this.category;
+    return Tappable(
+      color: getColor(context, "lightDarkAccentHeavyLight"),
+      borderRadius: 12,
+      onTap: onTap,
+      child: Padding(
+        padding:
+            const EdgeInsetsDirectional.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: category == null
+                  ? Icon(
+                      appStateSettings["outlinedIcons"]
+                          ? Icons.category_outlined
+                          : Icons.category_rounded,
+                      color: Theme.of(context).colorScheme.secondary,
+                    )
+                  : IgnorePointer(
+                      child: CategoryIcon(
+                        key: ValueKey((subCategory ?? category).categoryPk),
+                        category: subCategory ?? category,
+                        size: 22,
+                        sizePadding: 14,
+                        borderRadius: 10,
+                        margin: EdgeInsetsDirectional.zero,
+                      ),
+                    ),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: TextFont(
+                text: category == null
+                    ? "Category (optional)"
+                    : [
+                        category.name,
+                        if (subCategory != null) subCategory!.name,
+                      ].join(" / "),
+                fontSize: 17,
+                maxLines: 2,
+              ),
+            ),
+            if (category != null)
+              IconButtonScaled(
+                tooltip: "clear".tr(),
+                iconData: Icons.close_rounded,
+                iconSize: 18,
+                scale: 1.5,
+                onTap: onClear,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -3781,7 +3827,6 @@ class SelectTransactionTypePopup extends StatelessWidget {
                         .withOpacity(0.5),
                     transaction: Transaction(
                       isTransfer: false,
-                      countInTotals: true,
                       transactionPk: "-1",
                       name: "",
                       amount: 100,
@@ -3809,7 +3854,6 @@ class SelectTransactionTypePopup extends StatelessWidget {
                           allowOpenIntoObjectiveLoanPage: false,
                           transaction: Transaction(
                             isTransfer: false,
-                            countInTotals: true,
                             transactionPk: "-1",
                             name: "",
                             amount: 0,

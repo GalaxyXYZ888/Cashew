@@ -33,6 +33,7 @@ void addTransaction(sqlite.Database db, String pk, double amount,
     String wallet = "0",
     String? pair,
     int month = 12,
+    int second = 0,
     int? type}) {
   db.execute(
       "INSERT INTO transactions (transaction_pk, paired_transaction_fk, name, "
@@ -45,7 +46,7 @@ void addTransaction(sqlite.Database db, String pk, double amount,
         amount,
         category,
         wallet,
-        seconds(2026, month, 5),
+        seconds(2026, month, 5) + second,
         amount > 0 ? 1 : 0,
         type,
       ]);
@@ -112,10 +113,18 @@ Future<Uint8List> forkDatabase({void Function(sqlite.Database db)? change}) asyn
   return File(path).readAsBytesSync();
 }
 
-/// The fork's schema 48 only adds two columns
+/// Schema 48 had one more column, which said if a transfer counts
+void backToV48(sqlite.Database db) {
+  db.execute("ALTER TABLE transactions ADD COLUMN count_in_totals INTEGER "
+      "NOT NULL DEFAULT 1 CHECK (\"count_in_totals\" IN (0, 1))");
+  db.execute("UPDATE transactions SET is_transfer = 1, count_in_totals = 0 "
+      "WHERE category_fk = '0'");
+  db.userVersion = 48;
+}
+
+/// The fork's schema 47 doesn't know about transfers
 void backToV47(sqlite.Database db) {
   db.execute("ALTER TABLE transactions DROP COLUMN is_transfer");
-  db.execute("ALTER TABLE transactions DROP COLUMN count_in_totals");
   db.userVersion = 47;
 }
 
@@ -126,23 +135,57 @@ Future<Uint8List> upstreamV46() => forkDatabase(change: (db) {
       db.userVersion = 46;
     });
 
-/// transaction_pk|is_transfer|count_in_totals
+/// transaction_pk|is_transfer|other side it links to|category
 List<String> transferColumns(Uint8List bytes) => read(
     bytes,
     (db) => db
-        .select("SELECT transaction_pk, is_transfer, count_in_totals "
+        .select("SELECT transaction_pk, is_transfer, "
+            "IFNULL(paired_transaction_fk, '-') AS pair, category_fk "
             "FROM transactions ORDER BY transaction_pk")
         .map((row) => row.values.join("|"))
         .toList());
 
 const List<String> expectedTransferColumns = [
-  "coffee|0|1",
-  "correction|1|0",
-  "in|1|0",
-  "old|0|1",
-  "out|1|0",
-  "salary|0|1",
+  "coffee|0|-|1",
+  "correction|1|-|0",
+  "in|1|out|0",
+  "old|0|-|1",
+  "out|1|-|0",
+  "salary|0|-|2",
 ];
+
+/// Transfers from before the app linked the two sides
+void addUnlinkedTransfers(sqlite.Database db) {
+  void add(String pk, double amount, int second, {String wallet = "0"}) =>
+      addTransaction(db, pk, amount,
+          category: "0", month: 6, second: second, wallet: wallet);
+  add("a out", -70, 12);
+  add("a in", 65, 13, wallet: "1"); // Another currency
+  // Editing one side moved it to second 30
+  add("b out", -40, 90);
+  add("b in", 40, 65, wallet: "1");
+  // Two possible matches
+  add("c out", -5, 200);
+  add("c in 1", 5, 200, wallet: "1");
+  add("c in 2", 5, 201, wallet: "1");
+  // The same account, the same direction, or not the same moment
+  add("d out", -8, 300);
+  add("d in", 8, 300);
+  add("e out", -9, 400);
+  add("e out 2", -9, 400, wallet: "1");
+  add("f out", -11, 500);
+  add("f in", 12, 505, wallet: "1");
+}
+
+const List<String> expectedLinks = ["a out > a in", "b out > b in", "in > out"];
+
+List<String> links(Uint8List bytes) => read(
+    bytes,
+    (db) => db
+        .select("SELECT transaction_pk || ' > ' || paired_transaction_fk AS l "
+            "FROM transactions WHERE paired_transaction_fk IS NOT NULL ORDER BY l")
+        .map((row) => row["l"] as String)
+        .toList());
 
 T read<T>(Uint8List bytes, T Function(sqlite.Database db) action) {
   final String path = newPath();
@@ -198,6 +241,12 @@ void main() {
     test("marks balance corrections as transfers that don't count", () async {
       final PreparedImport result = await prepare(upstreamV48());
       expect(transferColumns(result.bytes), expectedTransferColumns);
+    });
+
+    test("links old transfers that were never linked", () async {
+      final PreparedImport result =
+          await prepare(upstreamV48(change: addUnlinkedTransfers));
+      expect(links(result.bytes), expectedLinks);
     });
 
     test("gives a database this app recognizes as its own", () async {
@@ -309,14 +358,17 @@ void main() {
     });
   });
 
-  Future<void> checkMigration(Uint8List source) async {
+  Future<Uint8List> migrate(Uint8List source) async {
     final String path = newPath();
     File(path).writeAsBytesSync(source);
     final FinanceDatabase db = FinanceDatabase(NativeDatabase(File(path)));
-    expect((await db.select(db.transactions).get()).length, 6);
+    await db.select(db.transactions).get();
     await db.close();
+    return File(path).readAsBytesSync();
+  }
 
-    final Uint8List migrated = File(path).readAsBytesSync();
+  Future<void> checkMigration(Uint8List source) async {
+    final Uint8List migrated = await migrate(source);
     expect(totals(migrated), totals(source));
     expect(transferColumns(migrated), expectedTransferColumns);
     expect((await prepare(migrated)).report, isNull);
@@ -335,6 +387,38 @@ void main() {
     // Drive restore and file import accept it as it is
     expect((await prepare(source)).report, isNull);
     await checkMigration(source);
+  });
+
+  test("migrating schema 48 keeps the data and drops the old switch", () async {
+    final Uint8List source = await forkDatabase(change: (db) {
+      backToV48(db);
+      db.execute("UPDATE transactions SET count_in_totals = 1 "
+          "WHERE transaction_pk = 'out'");
+    });
+    expect((await prepare(source)).report, isNull);
+    await checkMigration(source);
+  });
+
+  test("migrating links old transfers and gives both sides one category",
+      () async {
+    final Uint8List result = await migrate(await forkDatabase(change: (db) {
+      addUnlinkedTransfers(db);
+      backToV48(db);
+      db.execute("UPDATE transactions SET category_fk = '1' "
+          "WHERE transaction_pk IN ('a out', 'b in', 'c out')");
+    }));
+    expect(links(result), expectedLinks);
+    final List<String> rows = transferColumns(result);
+    expect(
+        rows,
+        containsAll([
+          "a in|1|-|1",
+          "a out|1|a in|1",
+          "b in|1|-|1",
+          "b out|1|b in|1",
+          "c in 1|1|-|0",
+          "c out|1|-|1",
+        ]));
   });
 
   // Runs on a copy of a real export. Prints counts and setting names only:

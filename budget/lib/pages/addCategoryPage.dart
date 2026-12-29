@@ -338,7 +338,6 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                     openPage: Container(),
                     transaction: Transaction(
                       isTransfer: true,
-                      countInTotals: false,
                       transactionPk: "-1",
                       name: "",
                       amount: 100,

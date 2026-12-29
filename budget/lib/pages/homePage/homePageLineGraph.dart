@@ -306,9 +306,9 @@ List<Pair> calculatePoints(CalculatePointsParams p) {
 
   for (Transaction transaction in p.transactions) {
     // Remove balance correction transactions if not showing all transactions
-    if (p.isIncome != null && transaction.countInTotals == false) continue;
+    if (p.isIncome != null && transaction.isTransfer) continue;
 
-    if (p.removeBalanceCorrection == true && transaction.countInTotals == false)
+    if (p.removeBalanceCorrection == true && transaction.isTransfer)
       continue;
 
     if (p.isPaidOnly && transaction.paid == false) continue;

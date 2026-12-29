@@ -169,6 +169,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "netWorthAllWallets": true,
     "walletsListCurrencyBreakdown": false,
     "allSpendingSummaryAllWallets": true,
+    "transfersCountAsExpense": false,
+    "transfersCountAsIncome": false,
     "showPastSpendingTrajectory": false,
     "lastSynced": null,
     "font": "Avenir",
