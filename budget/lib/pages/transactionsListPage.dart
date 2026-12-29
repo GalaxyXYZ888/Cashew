@@ -2,6 +2,7 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/widgets/accountFilterChips.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
@@ -112,6 +113,17 @@ class TransactionsListPageState extends State<TransactionsListPage>
     setState(() {});
   }
 
+  void setWalletFilter(List<String> walletPks) {
+    setState(() {
+      searchFilters.walletPks = walletPks;
+    });
+    updateSettings(
+      "transactionsListPageSetFiltersString",
+      searchFilters.getFilterString(),
+      updateGlobalState: false,
+    );
+  }
+
   void changePage(int difference) {
     _pageController.animateToPage(
       (_pageController.page ?? _pageController.initialPage).round() +
@@ -197,8 +209,18 @@ class TransactionsListPageState extends State<TransactionsListPage>
                         ),
                         SliverToBoxAdapter(child: SizedBox(height: 5)),
                         SliverToBoxAdapter(
+                          child: AccountFilterChips(
+                            selectedWalletPks: searchFilters.walletPks,
+                            onSelected: setWalletFilter,
+                          ),
+                        ),
+                        SliverToBoxAdapter(
                           child: AppliedFilterChips(
-                            searchFilters: searchFilters,
+                            // The accounts are already shown above
+                            searchFilters: searchFilters.copyWith(
+                              walletPks: [],
+                              positiveCashFlow: searchFilters.positiveCashFlow,
+                            ),
                             openFiltersSelection: () {
                               selectFilters(context);
                             },
