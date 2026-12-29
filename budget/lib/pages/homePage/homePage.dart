@@ -121,6 +121,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     bool showUsername = appStateSettings["username"] != "";
     bool showGreeting = appStateSettings["enableGreetingMessage"] == true;
+    final bool showSelector = appStateSettings["showHomePageSelector"] == true;
+    // Without the selector the list and the graph show everything. It also
+    // starts at all when it is turned on again
+    if (showSelector == false) selectedSlidingSelector = 1;
     Widget slidingSelector = GestureDetector(
       onLongPress: () async {
         HapticFeedback.heavyImpact();
@@ -150,8 +154,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  slidingSelector,
-                  SizedBox(height: 8),
+                  if (showSelector) ...[
+                    slidingSelector,
+                    SizedBox(height: 8),
+                  ],
                   HomeTransactions(
                       selectedSlidingSelector: selectedSlidingSelector),
                   SizedBox(height: 7),

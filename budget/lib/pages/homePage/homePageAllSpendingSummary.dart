@@ -143,6 +143,8 @@ Future openAllSpendingSettings(BuildContext context) {
           IncludeTransfersSwitch(isIncome: false),
           SizedBox(height: 7),
           IncludeTransfersSwitch(isIncome: true),
+          SizedBox(height: 7),
+          ShowHomePageSelectorSwitch(),
           SizedBox(height: 10),
           WalletPickerPeriodCycle(
             allWalletsSettingKey: "allSpendingSummaryAllWallets",
@@ -187,6 +189,29 @@ class IncludeTransfersSwitch extends StatelessWidget {
         updateSettings(settingKey(isIncome: isIncome), value,
             updateGlobalState: false, pagesNeedingRefresh: [0]);
         onChanged?.call();
+      },
+    );
+  }
+}
+
+// Whether the home page has the all / expense / income selector above its list
+class ShowHomePageSelectorSwitch extends StatelessWidget {
+  const ShowHomePageSelectorSwitch({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsContainerSwitch(
+      icon: appStateSettings["outlinedIcons"]
+          ? Icons.view_week_outlined
+          : Icons.view_week_rounded,
+      title: "Show All / Expense / Income bar",
+      enableBorderRadius: true,
+      backgroundColor:
+          Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
+      initialValue: appStateSettings["showHomePageSelector"] == true,
+      onSwitched: (value) {
+        updateSettings("showHomePageSelector", value,
+            updateGlobalState: false, pagesNeedingRefresh: [0]);
       },
     );
   }

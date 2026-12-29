@@ -171,6 +171,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "allSpendingSummaryAllWallets": true,
     "transfersCountAsExpense": false,
     "transfersCountAsIncome": false,
+    // The all / expense / income selector above the home page list
+    "showHomePageSelector": true,
     "showPastSpendingTrajectory": false,
     "lastSynced": null,
     "font": "Avenir",
