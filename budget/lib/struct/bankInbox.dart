@@ -203,6 +203,50 @@ class SubscriptionMatch {
   final bool isFromLastTime;
 }
 
+/// The account in the app next to the balance of the bank
+class BankComparison {
+  BankComparison({
+    required this.appTotal,
+    required this.waitingTotal,
+    required this.numberWaiting,
+    this.unlinked = const [],
+    this.toLink = const {},
+  });
+  final double appTotal;
+  final double waitingTotal;
+  final int numberWaiting;
+  // Paid subscriptions of the last days that aren't linked to a movement
+  final List<Transaction> unlinked;
+  // The pks of those with a waiting movement
+  final Set<String> toLink;
+
+  static int _cents(double amount) => (amount * 100).round();
+
+  /// What the bank has more than the app, after approving all that waits
+  double difference(double bankAmount) =>
+      _cents(bankAmount - appTotal - waitingTotal) / 100;
+
+  /// The subscriptions that make up the whole difference: they are in the app
+  /// since the day they were paid, and the bank is later. Empty when nothing
+  /// has to be explained, null when they don't explain it
+  List<Transaction>? explain(double bankAmount) {
+    final int cents = _cents(difference(bankAmount));
+    if (cents == 0) return [];
+    final List<Transaction> possible = unlinked.take(6).toList();
+    List<Transaction>? best;
+    for (int choice = 1; choice < 1 << possible.length; choice++) {
+      final List<Transaction> chosen = [
+        for (final (int index, Transaction entry) in possible.indexed)
+          if (choice & (1 << index) != 0) entry
+      ];
+      if (chosen.fold(0, (sum, entry) => sum + _cents(entry.amount)) ==
+              -cents &&
+          (best == null || chosen.length < best.length)) best = chosen;
+    }
+    return best;
+  }
+}
+
 class BankMovementAlreadyHandled implements Exception {
   @override
   String toString() => "This movement was already handled.";
@@ -366,6 +410,52 @@ WHERE m.status = 0 AND $_daysApart <= 7.5 * 86400
         used.add(match.entry.transactionPk);
       }
       return best;
+    });
+  }
+
+  Stream<BankComparison> watchBankComparison(BankAccount account,
+      {DateTime? now}) {
+    return customSelect(
+      "SELECT (SELECT COALESCE(SUM(amount), 0) FROM transactions "
+      "WHERE wallet_fk = ? AND paid = 1) AS app_total, "
+      "(SELECT COALESCE(SUM(amount), 0) FROM bank_movements "
+      "WHERE bank_account_fk = ? AND status = 0) AS waiting_total, "
+      "(SELECT COUNT(*) FROM bank_movements "
+      "WHERE bank_account_fk = ? AND status = 0) AS number_waiting",
+      variables: [
+        Variable.withString(account.walletFk),
+        Variable.withString(account.bankAccountPk),
+        Variable.withString(account.bankAccountPk),
+      ],
+      readsFrom: {bankMovements, transactions},
+    ).watchSingle().asyncMap((row) async {
+      final DateTime today = now ?? DateTime.now();
+      final List<QueryRow> unlinked = await customSelect(
+        "SELECT * FROM transactions WHERE wallet_fk = ? AND paid = 1 "
+        "AND type IN (1, 2) AND is_transfer = 0 "
+        "AND date_created > ? AND date_created <= ? "
+        "AND transaction_pk NOT IN (SELECT transaction_fk FROM bank_movements "
+        "WHERE transaction_fk IS NOT NULL AND status = 1) "
+        "ORDER BY date_created DESC",
+        variables: [
+          Variable.withString(account.walletFk),
+          Variable.withDateTime(today.subtract(Duration(days: 10))),
+          Variable.withDateTime(today),
+        ],
+      ).get();
+      return BankComparison(
+        appTotal: row.read<double>("app_total"),
+        waitingTotal: row.read<double>("waiting_total"),
+        numberWaiting: row.read<int>("number_waiting"),
+        unlinked: await Future.wait(
+            unlinked.map((row) => transactions.mapFromRow(row))),
+        toLink: unlinked.isEmpty
+            ? {}
+            : (await watchSubscriptionMatches().first)
+                .values
+                .map((match) => match.entry.transactionPk)
+                .toSet(),
+      );
     });
   }
 

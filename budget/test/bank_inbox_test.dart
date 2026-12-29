@@ -407,6 +407,66 @@ void main() {
     });
   });
 
+  group("next to the bank", () {
+    final DateTime now = DateTime(2026, 12, 25, 12);
+    Future<BankComparison> compare() async => database
+        .watchBankComparison((await database.watchBankAccounts().first).single,
+            now: now)
+        .first;
+    Future<void> add(String pk, double amount, {bool subscription = false}) =>
+        database.createOrUpdateTransaction(
+            transaction(pk, amount, date: DateTime(2026, 12, 22, 21)).copyWith(
+                type: Value(subscription
+                    ? TransactionSpecialType.subscription
+                    : null)))!;
+
+    test("waiting movements count, other accounts and unpaid ones don't",
+        () async {
+      await add("start", 100.1);
+      await database.createOrUpdateTransaction(
+          transaction("other account", 7, wallet: "1"));
+      await database
+          .createOrUpdateTransaction(transaction("unpaid", -9, paid: false));
+      await addMovement("a", -0.2);
+      await addMovement("b", 30);
+      await database.ignoreBankMovement(await addMovement("ignored", -50));
+      final BankComparison found = await compare();
+      expect((found.numberWaiting, found.difference(129.9)), (2, 0));
+      expect(found.explain(129.9), isEmpty);
+      expect(found.difference(135.39), 5.49);
+      expect(found.explain(135.39), null);
+    });
+
+    test("a subscription the bank doesn't have yet explains it", () async {
+      await add("start", 100);
+      await add("cloud", -5.49, subscription: true);
+      await add("tv", -9.99, subscription: true);
+      final BankComparison found = await compare();
+      List<String>? pks(double bank) =>
+          found.explain(bank)?.map((entry) => entry.transactionPk).toList();
+      expect(pks(84.52), []);
+      expect(pks(90.01), ["cloud"]);
+      expect(pks(94.51), ["tv"]);
+      expect(pks(100)?.toSet(), {"cloud", "tv"});
+      expect(pks(95), null);
+      expect(found.toLink, isEmpty);
+    });
+
+    test("one that waits to be linked isn't counted twice", () async {
+      await add("start", 100);
+      await add("cloud", -5.49, subscription: true);
+      final BankMovement movement = await addMovement("m", -5.49,
+          date: DateTime(2026, 12, 24), value: DateTime(2026, 12, 20));
+      BankComparison found = await compare();
+      expect(found.explain(94.51)!.single.transactionPk, "cloud");
+      expect(found.toLink, {"cloud"});
+      await database.linkBankMovement(movement, "cloud");
+      found = await compare();
+      expect(found.unlinked, isEmpty);
+      expect(found.explain(94.51), isEmpty);
+    });
+  });
+
   group("suggested category", () {
     test("the one used last for the same shop", () async {
       final BankMovement first = await addMovement("a", -5);

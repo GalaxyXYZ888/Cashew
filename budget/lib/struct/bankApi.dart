@@ -190,7 +190,7 @@ class BankApi {
       "access": {
         "valid_until": validUntil.toUtc().toIso8601String(),
         "transactions": true,
-        "balances": false,
+        "balances": true,
       },
       "aspsp": {"name": bank["name"], "country": bank["country"]},
       "state": state,
@@ -209,6 +209,25 @@ class BankApi {
   Future<void> deleteSession(String sessionId) =>
       _request("DELETE", "/sessions/$sessionId");
 
+  Future<Map<String, dynamic>> _getForUser(String path,
+      [Map<String, String>? query]) async {
+    try {
+      // Tells the bank that this isn't a background job
+      return await _request("GET", path,
+          query: query, headers: {"Psu-User-Agent": "CashewGalaxy (Android)"});
+    } on BankException catch (e) {
+      if (e.code.startsWith("PSU_HEADER") == false) rethrow;
+      return await _request("GET", path, query: query);
+    }
+  }
+
+  /// The bank can give more than one kind of balance
+  Future<List<dynamic>> getBalances(String accountUid) async {
+    final dynamic balances =
+        (await _getForUser("/accounts/$accountUid/balances"))["balances"];
+    return balances is List ? balances : [];
+  }
+
   /// One page of movements. There can be an empty page with more after it
   Future<({List<Map<String, dynamic>> movements, String? next})> getMovements(
     String accountUid, {
@@ -216,24 +235,12 @@ class BankApi {
     bool longest = false,
     String? continuationKey,
   }) async {
-    Future<Map<String, dynamic>> get(Map<String, String> headers) => _request(
-          "GET",
-          "/accounts/$accountUid/transactions",
-          query: {
-            "date_from": bankDate(from),
-            "strategy": longest ? "longest" : "default",
-            if (continuationKey != null) "continuation_key": continuationKey,
-          },
-          headers: headers,
-        );
-    Map<String, dynamic> result;
-    try {
-      // Tells the bank that this isn't a background job
-      result = await get({"Psu-User-Agent": "CashewGalaxy (Android)"});
-    } on BankException catch (e) {
-      if (e.code.startsWith("PSU_HEADER") == false) rethrow;
-      result = await get({});
-    }
+    final Map<String, dynamic> result =
+        await _getForUser("/accounts/$accountUid/transactions", {
+      "date_from": bankDate(from),
+      "strategy": longest ? "longest" : "default",
+      if (continuationKey != null) "continuation_key": continuationKey,
+    });
     final String? next = result["continuation_key"]?.toString();
     return (
       movements: [

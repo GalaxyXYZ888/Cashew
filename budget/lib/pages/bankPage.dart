@@ -412,6 +412,13 @@ class BankStatusLine extends StatelessWidget {
             isWarning: true,
             onTap: () => pushRoute(context, BankPage()),
           );
+        if (bankSync.mustLogInForBalance)
+          return _BankNotice(
+            title: "See the balance of $bankShownName",
+            details: "Log in once more to allow it. Nothing gets lost.",
+            isWarning: false,
+            onTap: logInToBank,
+          );
         return Tappable(
           color: Colors.transparent,
           onTap: () => bankSync.sync(),

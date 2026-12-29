@@ -5,6 +5,7 @@ import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
+import 'package:budget/widgets/bankBalance.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -95,17 +96,20 @@ class WalletEntry extends StatelessWidget {
                             textAlign: TextAlign.start,
                             fontSize: 17,
                           ),
-                          TextFont(
-                            textAlign: TextAlign.start,
-                            text: walletWithDetails.numberTransactions
-                                    .toString() +
-                                " " +
-                                (walletWithDetails.numberTransactions == 1
-                                    ? "transaction".tr().toLowerCase()
-                                    : "transactions".tr().toLowerCase()),
-                            fontSize: 14,
-                            textColor:
-                                getColor(context, "black").withOpacity(0.65),
+                          AccountBankLine(
+                            walletPk: walletWithDetails.wallet.walletPk,
+                            otherwise: TextFont(
+                              textAlign: TextAlign.start,
+                              text: walletWithDetails.numberTransactions
+                                      .toString() +
+                                  " " +
+                                  (walletWithDetails.numberTransactions == 1
+                                      ? "transaction".tr().toLowerCase()
+                                      : "transactions".tr().toLowerCase()),
+                              fontSize: 14,
+                              textColor:
+                                  getColor(context, "black").withOpacity(0.65),
+                            ),
                           ),
                         ],
                       ),

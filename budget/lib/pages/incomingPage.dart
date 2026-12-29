@@ -6,6 +6,7 @@ import 'package:budget/pages/bankPage.dart';
 import 'package:budget/struct/bankInbox.dart';
 import 'package:budget/struct/bankSync.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/widgets/bankBalance.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -81,6 +82,7 @@ class _IncomingPageState extends State<IncomingPage> {
       ],
       slivers: [
         SliverToBoxAdapter(child: BankStatusLine()),
+        SliverToBoxAdapter(child: BankComparisonCard()),
         StreamBuilder<List<BankMovementEntry>>(
           stream: movements,
           builder: (context, snapshot) {

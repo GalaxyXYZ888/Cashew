@@ -87,6 +87,12 @@ Map<String, dynamic> movement(
       "balance_after_transaction": {"currency": "EUR", "amount": balance},
     };
 
+Map<String, dynamic> balance(String amount, {String type = "ITBD"}) => {
+      "name": "",
+      "balance_amount": {"currency": "EUR", "amount": amount},
+      "balance_type": type,
+    };
+
 /// An invented Enable Banking
 class FakeBank {
   List<List<Map<String, dynamic>>> pages = [[]];
@@ -99,6 +105,9 @@ class FakeBank {
   String validUntil = "2027-06-01T10:00:00Z";
   bool refusesHeaders = false;
   bool refusesDefault = false;
+  bool allowsBalances = true;
+  List<Map<String, dynamic>> balances = [balance("100.00")];
+  ({int status, String code})? balanceFailure;
   final List<http.BaseRequest> requests = [];
   final List<String> bodies = [];
 
@@ -136,7 +145,7 @@ class FakeBank {
       case "POST /sessions":
         return answer({
           "session_id": "session-of-$uid",
-          "access": {"valid_until": validUntil},
+          "access": {"valid_until": validUntil, "balances": allowsBalances},
           "accounts": [
             for (String name in ["empty", "main"])
               {
@@ -148,10 +157,15 @@ class FakeBank {
           ]
         });
     }
-    if (request.url.path != "/accounts/$uid-main/transactions")
+    if (request.url.path != "/accounts/$uid-main/transactions" &&
+        request.url.path != "/accounts/$uid-main/balances")
       return answer({"error": "ACCOUNT_DOES_NOT_EXIST"}, 404);
     if (refusesHeaders && request.headers.containsKey("Psu-User-Agent"))
       return answer({"error": "PSU_HEADER_NOT_PROVIDED"}, 422);
+    if (request.url.path == "/accounts/$uid-main/balances")
+      return balanceFailure == null
+          ? answer({"balances": balances})
+          : answer({"error": balanceFailure!.code}, balanceFailure!.status);
     if (refusesDefault && request.url.queryParameters["strategy"] == "default")
       return answer({"error": "WRONG_TRANSACTIONS_PERIOD"}, 422);
     final int page =
@@ -245,7 +259,7 @@ void main() {
       expect(opened.single.host, "login.invalid");
       final Map<String, dynamic> asked = json.decode(bank.bodies.last);
       expect(asked["access"]["transactions"], true);
-      expect(asked["access"]["balances"], false);
+      expect(asked["access"]["balances"], true);
       expect(asked["redirect_url"], bankCallbackPage);
       expect(
           DateTime.parse(asked["access"]["valid_until"]).difference(now).inDays,
@@ -509,6 +523,7 @@ void main() {
       bank.refusesHeaders = true;
       await sync.sync();
       expect(sync.error, null);
+      expect(sync.balanceError, null);
       expect(bank.requests.last.headers["Psu-User-Agent"], null);
     });
   });
@@ -573,6 +588,96 @@ void main() {
       ];
       await sync.sync();
       expect((await saved()).single.rawName, "A");
+    });
+  });
+
+  group("balance", () {
+    test("is there after an update, and after opening the app again", () async {
+      await connect();
+      expect(sync.balance, null);
+      await sync.sync();
+      expect((sync.balance!.amount, sync.balance!.currency), (100, "EUR"));
+      sync = newSync();
+      await sync.load();
+      expect(sync.balance!.amount, 100);
+      expect(sync.hasRecentBalance, true);
+      now = now.add(Duration(hours: 25));
+      expect(sync.hasRecentBalance, false);
+    });
+
+    test("prefers the booked one, and takes a negative one", () async {
+      await connect();
+      bank.balances = [
+        balance("90.00", type: "ITAV"),
+        balance("50.00", type: "OTHR"),
+        balance("-10.50", type: "CLBD"),
+      ];
+      await sync.sync();
+      expect((sync.balance!.amount, sync.balance!.isAvailable), (-10.5, false));
+      bank.balances = [balance("90.00", type: "CLAV")];
+      await sync.sync();
+      expect((sync.balance!.amount, sync.balance!.isAvailable), (90, true));
+    });
+
+    test("isn't asked for with a login that doesn't allow it", () async {
+      bank.allowsBalances = false;
+      await connect();
+      await sync.sync();
+      expect(sync.mustLogInForBalance, true);
+      expect(sync.balance, null);
+      expect(bank.requests.where((r) => r.url.path.endsWith("/balances")),
+          isEmpty);
+      bank.allowsBalances = true;
+      await login();
+      await sync.sync();
+      expect(sync.mustLogInForBalance, false);
+      expect(sync.balance!.amount, 100);
+    });
+
+    test("that fails doesn't stop the movements, and keeps the last one",
+        () async {
+      await connect();
+      await sync.sync();
+      bank.pages = [
+        [movement("2026-12-19", "5.00")]
+      ];
+      bank.balanceFailure = (status: 429, code: "ASPSP_RATE_LIMIT_EXCEEDED");
+      expect(sync.hasRecentBalance, true);
+      now = now.add(Duration(minutes: 20));
+      await sync.sync();
+      // It doesn't have the new movement
+      expect(sync.hasRecentBalance, false);
+      expect((sync.error, sync.waitUntil), (null, null));
+      expect(sync.balanceError, isNotNull);
+      expect(sync.balance!.amount, 100);
+      expect((await saved()).length, 1);
+      // It leaves the bank alone for some hours
+      final int requests = bank.requests.length;
+      await sync.sync();
+      expect(bank.requests.length, requests + 1);
+      bank.balanceFailure = null;
+      now = now.add(Duration(hours: 7));
+      await sync.sync();
+      expect(sync.balanceError, null);
+      expect(sync.hasRecentBalance, true);
+    });
+
+    test("isn't in the database or the settings, and goes with the login",
+        () async {
+      bank.balances = [balance("98765.43")];
+      await connect();
+      await sync.sync();
+      for (final table in database.allTables)
+        for (QueryRow row in await database
+            .customSelect("SELECT * FROM ${table.actualTableName}")
+            .get()) expect(row.data.toString(), isNot(contains("98765")));
+      for (String key in sharedPreferences.getKeys())
+        expect(sharedPreferences.get(key).toString(), isNot(contains("98765")));
+      await sync.disconnect();
+      sync = newSync();
+      await sync.load();
+      expect(sync.balance, null);
+      expect(await FlutterSecureStorage().readAll(), isEmpty);
     });
   });
 

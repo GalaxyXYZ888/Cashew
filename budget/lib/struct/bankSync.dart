@@ -21,6 +21,8 @@ const String _bankCountry = "PT";
 
 const Duration automaticSyncInterval = Duration(minutes: 15);
 const Duration rateLimitWait = Duration(hours: 6);
+// An older balance says little about the account in the app
+const Duration balanceIsRecent = Duration(hours: 24);
 const Duration reconnectWarning = Duration(days: 7);
 // The bank can add a movement to a day that was already fetched
 const int daysFetchedAgain = 7;
@@ -79,16 +81,83 @@ class SessionAccount {
       };
 }
 
+/// What is in the account according to the bank
+class BankBalance {
+  BankBalance({
+    required this.identificationHash,
+    required this.amount,
+    required this.currency,
+    required this.type,
+    required this.time,
+  });
+  final String identificationHash;
+  final double amount;
+  final String currency;
+  final String type;
+  final DateTime time;
+
+  // The best one first. Booked ones fit the movements, because those are booked
+  // too. The available ones can already be without payments that come later
+  static const List<String> _booked = ["ITBD", "CLBD", "XPCD"];
+  static const List<String> _available = ["ITAV", "CLAV", "FWAV"];
+
+  bool get isAvailable => _available.contains(type);
+
+  static BankBalance? read(
+      List<dynamic> balances, String identificationHash, DateTime now) {
+    BankBalance? best;
+    int bestRank = 100;
+    for (dynamic balance in balances) {
+      if (balance is! Map || balance["balance_amount"] is! Map) continue;
+      final double? amount =
+          double.tryParse(balance["balance_amount"]["amount"].toString());
+      if (amount == null || amount.isFinite == false) continue;
+      final String type = balance["balance_type"].toString();
+      final int index = [..._booked, ..._available].indexOf(type);
+      final int rank = index == -1 ? 99 : index;
+      if (rank >= bestRank) continue;
+      bestRank = rank;
+      best = BankBalance(
+        identificationHash: identificationHash,
+        amount: amount,
+        currency: balance["balance_amount"]["currency"].toString(),
+        type: type,
+        time: now,
+      );
+    }
+    return best;
+  }
+
+  factory BankBalance.fromJson(Map<String, dynamic> json) => BankBalance(
+        identificationHash: json["hash"],
+        amount: json["amount"].toDouble(),
+        currency: json["currency"],
+        type: json["type"],
+        time: DateTime.parse(json["time"]).toLocal(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        "hash": identificationHash,
+        "amount": amount,
+        "currency": currency,
+        "type": type,
+        "time": time.toUtc().toIso8601String(),
+      };
+}
+
 class BankSession {
   BankSession({
     required this.sessionId,
     required this.validUntil,
     required this.accounts,
+    this.hasBalances = false,
     this.isEnded = false,
   });
   final String sessionId;
   final DateTime validUntil;
   final List<SessionAccount> accounts;
+  // The first logins only asked for the movements
+  final bool hasBalances;
   // The bank said so, before the date
   final bool isEnded;
 
@@ -101,6 +170,7 @@ class BankSession {
           for (dynamic account in json["accounts"])
             SessionAccount.fromJson(account)
         ],
+        hasBalances: json["hasBalances"] == true,
         isEnded: json["isEnded"] == true,
       );
 
@@ -108,6 +178,7 @@ class BankSession {
         "id": sessionId,
         "validUntil": validUntil.toUtc().toIso8601String(),
         "accounts": [for (SessionAccount account in accounts) account.toJson()],
+        "hasBalances": hasBalances,
         "isEnded": isEnded,
       };
 }
@@ -275,8 +346,10 @@ class BankSync extends ChangeNotifier {
   static const String _appIdKey = "bankAppId";
   static const String _sessionKey = "bankSession";
   static const String _loginKey = "bankLogin";
+  static const String _balanceKey = "bankBalance";
   // Not a secret
   static const String _waitKey = "bankWaitUntil";
+  static const String _balanceWaitKey = "bankBalanceWaitUntil";
 
   final Set<String> _answered = {};
   Future<void>? _running;
@@ -289,6 +362,23 @@ class BankSync extends ChangeNotifier {
   // Logging in or checking the key
   bool isBusy = false;
   BankException? error;
+  BankBalance? _balance;
+  // Without a balance the movements still work
+  BankException? balanceError;
+
+  /// The last balance of the account that is followed
+  BankBalance? get balance => state == BankState.connected &&
+          _balance?.identificationHash == account!.identificationHash
+      ? _balance
+      : null;
+
+  /// Not when the movements were updated without it: they wouldn't fit
+  bool get hasRecentBalance =>
+      balance != null &&
+      balance!.time.isBefore(account!.lastSync ?? balance!.time) == false &&
+      now().difference(balance!.time).abs() < balanceIsRecent;
+  bool get mustLogInForBalance =>
+      state == BankState.connected && session!.hasBalances == false;
 
   BankState get state {
     if (_api == null) return BankState.noKey;
@@ -304,8 +394,10 @@ class BankSync extends ChangeNotifier {
       state == BankState.connected &&
       session!.validUntil.difference(now()) < reconnectWarning;
 
-  DateTime? get waitUntil {
-    final int? time = sharedPreferences.getInt(_waitKey);
+  DateTime? get waitUntil => _getWait(_waitKey);
+
+  DateTime? _getWait(String key) {
+    final int? time = sharedPreferences.getInt(key);
     if (time == null) return null;
     final DateTime until = DateTime.fromMillisecondsSinceEpoch(time);
     // Also when the clock of the phone was wrong
@@ -326,6 +418,10 @@ class BankSync extends ChangeNotifier {
       session = savedSession == null
           ? null
           : BankSession.fromJson(json.decode(savedSession));
+      final String? savedBalance = await _storage.read(key: _balanceKey);
+      _balance = savedBalance == null
+          ? null
+          : BankBalance.fromJson(json.decode(savedBalance));
     } catch (_) {
       // Android can lose the key of the storage. Then it starts over
       _api = null;
@@ -450,7 +546,9 @@ class BankSync extends ChangeNotifier {
           for (dynamic account in result["accounts"] ?? [])
             SessionAccount.fromBank(account)
         ],
+        hasBalances: result["access"]?["balances"] != false,
       ));
+      balanceError = null;
       await _loadAccount();
       final BankAccount? known = account;
       if (known != null) {
@@ -529,9 +627,17 @@ class BankSync extends ChangeNotifier {
         } on BankException {
           // It also ends by itself
         }
-        for (String key in [_keyKey, _appIdKey, _sessionKey, _loginKey])
-          await _storage.delete(key: key);
+        for (String key in [
+          _keyKey,
+          _appIdKey,
+          _sessionKey,
+          _loginKey,
+          _balanceKey
+        ]) await _storage.delete(key: key);
         await sharedPreferences.remove(_waitKey);
+        await sharedPreferences.remove(_balanceWaitKey);
+        _balance = null;
+        balanceError = null;
         _api = null;
         session = null;
       });
@@ -589,6 +695,7 @@ class BankSync extends ChangeNotifier {
       error = null;
       notifyListeners();
       await _fetch(account, start);
+      await _fetchBalance(account);
       await sharedPreferences.remove(_waitKey);
       await _loadAccount();
     } on BankException catch (e) {
@@ -601,6 +708,7 @@ class BankSync extends ChangeNotifier {
           sessionId: session!.sessionId,
           validUntil: session!.validUntil,
           accounts: session!.accounts,
+          hasBalances: session!.hasBalances,
           isEnded: true,
         ));
     } catch (_) {
@@ -609,6 +717,31 @@ class BankSync extends ChangeNotifier {
     } finally {
       isSyncing = false;
       notifyListeners();
+    }
+  }
+
+  /// The movements are more important, so this never stops them
+  Future<void> _fetchBalance(BankAccount account) async {
+    if (session!.hasBalances == false || _getWait(_balanceWaitKey) != null)
+      return;
+    try {
+      final BankBalance? found = BankBalance.read(
+          await _api!.getBalances(_sessionAccount(account)!.uid),
+          account.identificationHash,
+          now());
+      if (found == null)
+        throw BankException("$bankShownName didn't give a balance.");
+      await _storage.write(
+          key: _balanceKey, value: json.encode(found.toJson()));
+      _balance = found;
+      balanceError = null;
+      await sharedPreferences.remove(_balanceWaitKey);
+    } on BankException catch (e) {
+      if (e.needsNewLogin) rethrow;
+      balanceError = e;
+      if (e.isRateLimit)
+        await sharedPreferences.setInt(
+            _balanceWaitKey, now().add(rateLimitWait).millisecondsSinceEpoch);
     }
   }
 
