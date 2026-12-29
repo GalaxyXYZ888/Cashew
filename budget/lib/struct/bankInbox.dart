@@ -248,6 +248,18 @@ extension BankInbox on FinanceDatabase {
 
   Stream<List<BankAccount>> watchBankAccounts() => select(bankAccounts).watch();
 
+  Future<DateTime?> getDateOfLastEntry(String walletPk) async {
+    final Expression<DateTime> last = transactions.dateCreated.max();
+    return (await (selectOnly(transactions)
+              ..addColumns([last])
+              ..where(transactions.walletFk.equals(walletPk) &
+                  transactions.paid.equals(true) &
+                  transactions.dateCreated
+                      .isSmallerOrEqualValue(DateTime.now())))
+            .getSingle())
+        .read(last);
+  }
+
   // Same account and amount, and not used by another movement
   static const String _sameEntry = """
 FROM bank_movements AS m
