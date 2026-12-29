@@ -50,29 +50,7 @@ class HomePageNetWorth extends StatelessWidget {
                           homePageStateKey.currentState?.refreshState();
                         },
                         label: "net-worth".tr(),
-                        getTextColor: appStateSettings["netTotalsColorful"] !=
-                                true
-                            ? null
-                            : (double amount) {
-                                double? roundedWalletWithTotal =
-                                    (double.tryParse(absoluteZero(amount)
-                                        .toStringAsFixed(
-                                            Provider.of<AllWallets>(context)
-                                                    .indexedByPk[
-                                                        appStateSettings[
-                                                            "selectedWalletPk"]]
-                                                    ?.decimals ??
-                                                2)));
-                                return appStateSettings["netTotalsColorful"] ==
-                                        true
-                                    ? (roundedWalletWithTotal == 0
-                                        ? getColor(context, "black")
-                                        : amount > 0
-                                            ? getColor(context, "incomeAmount")
-                                            : getColor(
-                                                context, "expenseAmount"))
-                                    : getColor(context, "black");
-                              },
+                        getTextColor: _netTotalColor(context),
                         absolute: false,
                         currencyKey: Provider.of<AllWallets>(context)
                             .indexedByPk[appStateSettings["selectedWalletPk"]]
@@ -103,6 +81,8 @@ class HomePageNetWorth extends StatelessWidget {
                         ),
                       ),
                     ),
+                    SizedBox(width: 13),
+                    Expanded(child: _NetTotalBox()),
                   ],
                 ),
               );
@@ -111,6 +91,68 @@ class HomePageNetWorth extends StatelessWidget {
           }),
     );
   }
+}
+
+// The net total of the all spending page. It follows the period selected there,
+// for all accounts
+class _NetTotalBox extends StatelessWidget {
+  const _NetTotalBox();
+
+  @override
+  Widget build(BuildContext context) {
+    return TransactionsAmountBox(
+      onLongPress: () async {
+        await openBottomSheet(
+          context,
+          PopupFramework(
+            title: "net-total".tr(),
+            subtitle: "select-period".tr(),
+            child: WalletPickerPeriodCycle(
+              allWalletsSettingKey: null,
+              cycleSettingsExtension: "",
+              homePageWidgetDisplay: null,
+            ),
+          ),
+        );
+        homePageStateKey.currentState?.refreshState();
+      },
+      label: "net-total".tr(),
+      getTextColor: _netTotalColor(context),
+      absolute: false,
+      currencyKey: Provider.of<AllWallets>(context)
+          .indexedByPk[appStateSettings["selectedWalletPk"]]
+          ?.currency,
+      totalWithCountStream: database.watchTotalWithCountOfWallet(
+        isIncome: null,
+        allWallets: Provider.of<AllWallets>(context),
+        followCustomPeriodCycle: true,
+        cycleSettingsExtension: "",
+        searchFilters: SearchFilters(),
+      ),
+      textColor: getColor(context, "black"),
+      openPage: WalletDetailsPage(
+        wallet: null,
+        initialSearchFilters: SearchFilters(),
+      ),
+    );
+  }
+}
+
+Color Function(double)? _netTotalColor(BuildContext context) {
+  if (appStateSettings["netTotalsColorful"] != true) return null;
+  final int decimals = Provider.of<AllWallets>(context)
+          .indexedByPk[appStateSettings["selectedWalletPk"]]
+          ?.decimals ??
+      2;
+  return (double amount) {
+    final double? rounded =
+        double.tryParse(absoluteZero(amount).toStringAsFixed(decimals));
+    return rounded == 0
+        ? getColor(context, "black")
+        : amount > 0
+            ? getColor(context, "incomeAmount")
+            : getColor(context, "expenseAmount");
+  };
 }
 
 class WalletPickerPeriodCycle extends StatefulWidget {
