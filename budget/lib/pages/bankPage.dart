@@ -543,7 +543,7 @@ class ChooseBankAccountSheet extends StatefulWidget {
 class _ChooseBankAccountSheetState extends State<ChooseBankAccountSheet> {
   late final List<SessionAccount> accounts = bankSync.session?.accounts ?? [];
   // How many movements each one had in the last 30 days
-  final Map<String, int> recent = {};
+  final Map<String, ({int count, String? currency})> recent = {};
   bool isCounting = true;
   SessionAccount? chosen;
   TransactionWallet? wallet;
@@ -559,14 +559,15 @@ class _ChooseBankAccountSheetState extends State<ChooseBankAccountSheet> {
       final AllWallets all = Provider.of<AllWallets>(context, listen: false);
       await setWallet(all.indexedByPk[appStateSettings["selectedWalletPk"]]);
       for (SessionAccount account in accounts) {
-        final int? count = await bankSync.countRecentMovements(account);
-        if (count != null) recent[account.uid] = count;
+        final ({int count, String? currency})? found =
+            await bankSync.getRecentMovements(account);
+        if (found != null) recent[account.uid] = found;
       }
       if (mounted == false) return;
       setState(() {
         isCounting = false;
         final List<SessionAccount> used = accounts
-            .where((account) => (recent[account.uid] ?? 0) > 0)
+            .where((account) => (recent[account.uid]?.count ?? 0) > 0)
             .toList();
         if (used.length == 1) chosen ??= used.single;
       });
@@ -592,7 +593,7 @@ class _ChooseBankAccountSheetState extends State<ChooseBankAccountSheet> {
   }
 
   String getAccountLabel(SessionAccount account) {
-    final int? count = recent[account.uid];
+    final int? count = recent[account.uid]?.count;
     return (account.lastDigits == ""
             ? "Account ${accounts.indexOf(account) + 1}"
             : "···· ${account.lastDigits}") +
@@ -605,11 +606,12 @@ class _ChooseBankAccountSheetState extends State<ChooseBankAccountSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final String? currency = chosen?.currency.toLowerCase();
+    // Without one there is nothing to compare
+    final String? currency = recent[chosen?.uid]?.currency?.toLowerCase();
     final bool isOtherCurrency = wallet != null &&
         currency != null &&
-        currency != "" &&
-        wallet!.currency != currency;
+        wallet!.currency != null &&
+        wallet!.currency!.toLowerCase() != currency;
     final bool isReady = chosen != null &&
         wallet != null &&
         startDate != null &&
@@ -668,7 +670,11 @@ class _ChooseBankAccountSheetState extends State<ChooseBankAccountSheet> {
             padding:
                 const EdgeInsetsDirectional.only(start: 18, end: 18, top: 10),
             child: Button(
-              label: isReady ? "Start" : "Choose both accounts",
+              label: isReady
+                  ? "Start"
+                  : isOtherCurrency
+                      ? "Choose another account"
+                      : "Choose both accounts",
               expandedLayout: true,
               disabled: isReady == false,
               onTap: () async {

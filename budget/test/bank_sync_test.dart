@@ -94,6 +94,8 @@ class FakeBank {
   int? failAtPage;
   ({int status, String code}) failure = (status: 500, code: "ASPSP_ERROR");
   String uid = "uid-1";
+  // What the real one sends
+  String currency = "XXX";
   String validUntil = "2027-06-01T10:00:00Z";
   bool refusesHeaders = false;
   bool refusesDefault = false;
@@ -141,7 +143,7 @@ class FakeBank {
                 "uid": "$uid-$name",
                 "identification_hash": "hash-$name",
                 "account_id": {"iban": "PT50000000000000000${name.length}123"},
-                "currency": "EUR",
+                "currency": currency,
               }
           ]
         });
@@ -321,6 +323,28 @@ void main() {
       expect(sharedPreferences.getKeys(), isEmpty);
       expect(json.encode(appStateSettings).contains("session"), false);
       file.parent.deleteSync(recursive: true);
+    });
+
+    test("an account without a currency has the one of its movements",
+        () async {
+      bank.pages = [
+        [movement("2026-12-05", "10.00"), movement("2026-12-06", "20.00")]
+      ];
+      await connect();
+      final SessionAccount account = sync.session!.accounts[1];
+      expect(account.hasCurrency, false);
+      expect(
+          await sync.getRecentMovements(account), (count: 2, currency: "EUR"));
+      bank.pages = [[]];
+      expect(
+          await sync.getRecentMovements(account), (count: 0, currency: null));
+      // The other one can't be read
+      expect(await sync.getRecentMovements(sync.session!.accounts[0]), null);
+      bank.currency = "USD";
+      await login();
+      expect(
+          (await sync.getRecentMovements(sync.session!.accounts[1]))!.currency,
+          "USD");
     });
 
     test("disconnecting removes the secrets and keeps the inbox", () async {

@@ -41,6 +41,9 @@ class SessionAccount {
   final String name;
   final String currency;
 
+  // ABANCA sends XXX, the official code for no currency
+  bool get hasCurrency => currency != "" && currency.toUpperCase() != "XXX";
+
   factory SessionAccount.fromBank(Map<String, dynamic> account) {
     final dynamic id = account["account_id"];
     final String number = (id is Map
@@ -463,14 +466,21 @@ class BankSync extends ChangeNotifier {
     return true;
   }
 
-  /// To recognize the right account. Null when it isn't known
-  Future<int?> countRecentMovements(SessionAccount account) async {
+  /// To recognize the right account: how many movements it had in the last 30
+  /// days, and in which currency. Null when it isn't known
+  Future<({int count, String? currency})?> getRecentMovements(
+      SessionAccount account) async {
     try {
       int count = 0;
+      String? currency = account.hasCurrency ? account.currency : null;
       await for (List<Map<String, dynamic>> page in _getPages(
-          account.uid, now().subtract(Duration(days: 30)), longest: false))
+          account.uid, now().subtract(Duration(days: 30)),
+          longest: false)) {
         count += page.length;
-      return count;
+        for (Map<String, dynamic> movement in page)
+          currency ??= movement["transaction_amount"]?["currency"]?.toString();
+      }
+      return (count: count, currency: currency);
     } on BankException {
       return null;
     }

@@ -86,7 +86,7 @@ class SheetLabel extends StatelessWidget {
         child: TextFont(
           text: text,
           fontSize: 14,
-          maxLines: 2,
+          maxLines: 5,
           textColor: getColor(context, "textLight"),
         ),
       );
