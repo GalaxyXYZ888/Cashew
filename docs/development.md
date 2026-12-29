@@ -1,0 +1,91 @@
+# Development
+
+Back to [all differences](README.md). The app is in `budget/`, and all commands run from there.
+
+## Building
+
+| | |
+|---|---|
+| Flutter | 3.19.6 (newer versions don't build this code) |
+| Java | 17 |
+| Android | compile SDK 34, minimum SDK 23 |
+
+```bash
+flutter build apk --debug
+flutter build apk --release
+```
+
+A release build reads its signing key from `signing/key.properties` in the folder **that contains the repository**, so the key can't be committed by accident. Google sign-in only works in builds signed with a key that is registered in the Google Cloud project, together with the app ID.
+
+Update an installed app in place (`adb install -r`). Uninstalling deletes its data.
+
+## Database
+
+The fork and the original both use schema 47 and up for **different** changes, so the version number alone says nothing. The fork's files have a row `cashew-galaxy` in the table `fork_info`, and `struct/importedDatabase.dart` checks it.
+
+| Schema | Change |
+|---|---|
+| 47 | Table `fork_info` with the marker |
+| 48 | `transactions.is_transfer`, set for everything in category `"0"`. Also `count_in_totals`, removed again in 49 |
+| 49 | `count_in_totals` removed, because counting became a setting of the cards. The two sides of old transfers are linked and share their category |
+| 50 | Tables `bank_accounts` and `bank_movements` |
+
+To change it, follow the steps for Drift migrations in the main [README](../README.md) and add the schema file to `drift_schemas/`.
+
+### Category `"0"`
+
+The original uses category `"0"` for two things: "this is a transfer" and "leave this out of the totals". The fork asks them separately:
+
+- Is it a transfer or balance correction? → `isTransfer`
+- Does it count? → `countsInTotals()`: not a transfer, unless the switch of the card is on
+
+New code should never compare with `"0"` to find out one of these.
+
+## Settings that were added
+
+| Setting | Default | |
+|---|---|---|
+| `transfersCountAsExpense`, `transfersCountAsIncome` | off | The switches of the cards |
+| `showHomePageSelector` | on | The All / Expense / Income bar |
+| `showIncoming`, `showIncomingFullScreen` | on | The Incoming card |
+| `accountColorfulAmountsWithArrows`, `netTotalsColorful` | on, was off | Coloured totals |
+| `turnedOnColorfulTotals` | | Remembers that they were turned on once |
+
+`backupSync` and `syncEveryChange` are always off, because sync was removed.
+
+Settings are saved **in the database**, so they are in every backup. Never put a secret in them.
+
+## Packages
+
+- Added: `flutter_secure_storage`, `http`, `pointycastle` and `crypto` for the bank, `sqlite3` for the conversion, `flutter_test`.
+- Removed: the Firebase packages, `recaptcha_enterprise_flutter`, `in_app_review`, `in_app_purchase`, `image_picker` and `notification_listener_service`.
+
+## Tests
+
+```bash
+flutter test
+dart analyze lib test
+```
+
+| File in `test/` | What it covers |
+|---|---|
+| `imported_database_test.dart` | Which files are accepted, the conversion, migrations |
+| `transfers_test.dart` | Transfers in totals, categories, the switches, linking old ones |
+| `transfer_entry_test.dart` | Two sides as one entry |
+| `account_filter_test.dart`, `colorful_totals_test.dart` | The account filter and the coloured totals |
+| `bank_inbox_test.dart` | Approving, linking, subscriptions, suggestions, comparing with the bank |
+| `bank_sync_test.dart` | The whole connection with an invented bank |
+
+`CASHEW_EXPORT=/path/to/copy.sqlite flutter test test/imported_database_test.dart` also converts a real file. Only use a copy.
+
+**All test data is invented.** This repository is public: never commit exports, keys, or movements of a real bank.
+
+## Merging the original code
+
+`upstream` is [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew). When a newer version is published:
+
+- Its schemas 47 and 48 are not ours. Its changes need new schema numbers here, after our last one.
+- Keep the removed features removed, and check that `main.dart` doesn't start Firebase again.
+- Check every new comparison with category `"0"`.
+- Some of the display changes imitate the newer official version. Each has its own commit on `ui-tweaks`, so it can be dropped for the original one.
+- The largest changes to existing files are in `database/tables.dart`, `pages/addTransactionPage.dart`, `widgets/transactionEntries.dart` and the files in `pages/homePage/`.
