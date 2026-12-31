@@ -15,13 +15,13 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
-A release build reads its signing key from `signing/key.properties` in the folder **that contains the repository**, so the key can't be committed by accident. Google sign-in only works in builds signed with a key that is registered in the Google Cloud project, together with the app ID.
+A release build reads its signing key from `signing/key.properties` in the folder that contains the repository, so the key can't be committed by accident. Google sign-in only works in builds signed with a key that is registered in the Google Cloud project, together with the app ID.
 
 Update an installed app in place (`adb install -r`). Uninstalling deletes its data.
 
 ## Database
 
-The fork and the original both use schema 47 and up for **different** changes, so the version number alone says nothing. The fork's files have a row `cashew-galaxy` in the table `fork_info`, and `struct/importedDatabase.dart` checks it.
+The fork and the original both use schema 47 and up for different changes, so the version number doesn't tell you whose file it is. The fork's files have a row `cashew-galaxy` in the table `fork_info`, and `struct/importedDatabase.dart` checks it.
 
 | Schema | Change |
 |---|---|
@@ -48,12 +48,12 @@ Drift's own guide explains [exporting schemas](https://drift.simonbinder.eu/docs
 
 ### Category `"0"`
 
-The original uses category `"0"` for two things: "this is a transfer" and "leave this out of the totals". The fork asks them separately:
+In the original, category `"0"` means both "this is a transfer" and "leave this out of the totals". The fork keeps the two apart.
 
-- Is it a transfer or balance correction? → `isTransfer`
-- Does it count? → `countsInTotals()`: not a transfer, unless the switch of the card is on
+- `isTransfer` says whether something is a transfer or balance correction.
+- `countsInTotals()` says whether it counts. Transfers don't, unless the switch of the card is on.
 
-New code should never compare with `"0"` to find out one of these.
+New code should use these and never compare with `"0"`.
 
 ## Reading the code
 
@@ -77,7 +77,7 @@ These notes come from the original README and still apply.
 
 `backupSync` and `syncEveryChange` are always off, because sync was removed.
 
-Settings are saved **in the database**, so they are in every backup. Never put a secret in them.
+Settings are saved in the database, so they are in every backup. **Never put a secret in them.**
 
 ## Packages
 
@@ -102,11 +102,11 @@ dart analyze lib test
 
 `CASHEW_EXPORT=/path/to/copy.sqlite flutter test test/imported_database_test.dart` also converts a real file. Only use a copy.
 
-**All test data is invented.** This repository is public: never commit exports, keys, or movements of a real bank.
+All test data is invented. **This repository is public, so never commit exports, keys, or movements of a real bank.**
 
 ## Web pages
 
-The branch [`gh-pages`](https://github.com/GalaxyXYZ888/Cashew/tree/gh-pages) holds the pages at `https://galaxyxyz888.github.io/Cashew/`: the home page and privacy policy that Google sign-in needs, and the page that opens the app after a bank login. GitHub publishes them by itself after a push.
+The branch [`gh-pages`](https://github.com/GalaxyXYZ888/Cashew/tree/gh-pages) holds the pages at `https://galaxyxyz888.github.io/Cashew/`. Those are the home page and privacy policy that Google sign-in needs, and the page that opens the app after a bank login. GitHub publishes them after every push.
 
 The address of the login page (`bankCallbackPage` in `struct/bankApi.dart`) has to be registered at Enable Banking. If this repository is renamed or made private, the bank login and the pages for Google stop working.
 
@@ -114,8 +114,8 @@ The address of the login page (`bankCallbackPage` in `struct/bankApi.dart`) has 
 
 `upstream` is [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew). When a newer version is published:
 
-- Its schemas 47 and 48 are not ours. Its changes need new schema numbers here, after our last one.
-- Keep the removed features removed, and check that `main.dart` doesn't start Firebase again.
+- Its schemas 47 and 48 are different from the ones here. Give its changes new numbers, after the fork's last one.
+- Leave out the features this fork removed, and check that `main.dart` doesn't start Firebase again.
 - Check every new comparison with category `"0"`.
 - Some of the display changes imitate the newer official version. Each has its own commit on `ui-tweaks`, so it can be dropped for the original one.
 - The largest changes to existing files are in `database/tables.dart`, `pages/addTransactionPage.dart`, `widgets/transactionEntries.dart` and the files in `pages/homePage/`.
