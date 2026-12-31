@@ -6,7 +6,7 @@ There is no server: the app talks to Enable Banking directly, with a key of your
 
 ## Setting it up
 
-You need an application at Enable Banking in its restricted mode, which gives free access to your own accounts, with the ABANCA account linked in the control panel. Its redirect address has to be `https://galaxyxyz888.github.io/cashew-callback/`.
+You need an application at Enable Banking in its restricted mode, which gives free access to your own accounts, with the ABANCA account linked in the control panel. Its redirect address has to be `https://galaxyxyz888.github.io/Cashew/callback/`.
 
 1. In the app: More → Incoming → **Connect ABANCA**.
 2. Choose the key file (`.pem`). Its file name is the application ID, so don't rename it. Delete the file from the phone afterwards, the app keeps its own encrypted copy.
@@ -71,7 +71,7 @@ It says "Matches the bank", or how much the account is below or above it. When a
 - The key, the session and the last balance are only in the encrypted storage of the phone (Android Keystore). They are never in the database, the settings, the logs or a backup, and Android's own backup leaves them out.
 - The movements are in the database, so they are in the backups. After restoring on another phone, choose the key again and log in.
 - The login opens in the browser, not inside the app. Each login has a random `state`, and an answer is only accepted once and only for a login that was started in the app.
-- The callback page ([source](https://github.com/GalaxyXYZ888/cashew-callback)) only passes the answer on to the app. It stores nothing. The one-time code in it is useless without the key.
+- The callback page ([source](https://github.com/GalaxyXYZ888/Cashew/tree/gh-pages/callback)) only passes the answer on to the app. It stores nothing. The one-time code in it is useless without the key.
 
 ## How it works inside
 

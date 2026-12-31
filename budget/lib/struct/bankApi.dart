@@ -12,7 +12,7 @@ import 'package:pointycastle/asn1.dart';
 
 const String bankApiHost = "api.enablebanking.com";
 const String bankCallbackPage =
-    "https://galaxyxyz888.github.io/cashew-callback/";
+    "https://galaxyxyz888.github.io/Cashew/callback/";
 
 class BankException implements Exception {
   BankException(this.message, {this.code = "", this.status});

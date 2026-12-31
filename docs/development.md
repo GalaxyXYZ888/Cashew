@@ -80,6 +80,12 @@ dart analyze lib test
 
 **All test data is invented.** This repository is public: never commit exports, keys, or movements of a real bank.
 
+## Web pages
+
+The branch [`gh-pages`](https://github.com/GalaxyXYZ888/Cashew/tree/gh-pages) holds the pages at `https://galaxyxyz888.github.io/Cashew/`: the home page and privacy policy that Google sign-in needs, and the page that opens the app after a bank login. GitHub publishes them by itself after a push.
+
+The address of the login page (`bankCallbackPage` in `struct/bankApi.dart`) has to be registered at Enable Banking. If this repository is renamed or made private, the bank login and the pages for Google stop working.
+
 ## Merging the original code
 
 `upstream` is [jameskokoska/Cashew](https://github.com/jameskokoska/Cashew). When a newer version is published:
