@@ -4,7 +4,10 @@
 
 A personal Android fork of [Cashew](https://github.com/jameskokoska/Cashew), the budgeting app by James Kokoska. It fetches the movements of an ABANCA account in Portugal and keeps them in an inbox until you approve them.
 
-The fork started in December 2026 from the public code of Cashew 5.4.3. It isn't affiliated with the original. If you don't need the changes below, use the [official app](https://cashewapp.web.app/), which is newer and also runs on iOS and the web.
+> [!IMPORTANT]
+> I made this for myself, and it isn't meant for public use. The bank connection only works with ABANCA in Portugal, and the other changes follow how I use the app. If you're looking for a budgeting app, use the [official Cashew](https://cashewapp.web.app/). It's newer and also runs on iOS and the web.
+
+The fork started in December 2026 from the public code of Cashew 5.4.3. It isn't affiliated with the original.
 
 ## What's different
 
@@ -19,7 +22,7 @@ The [full list of changes](docs/README.md) has the details and the reasons. Budg
 
 ## Installing it
 
-There is no download, so you have to build it yourself. You need Flutter 3.19.6, Java 17 and the Android SDK.
+There is no download, because the app is only for me. The code is public, so you can still build it yourself. You need Flutter 3.19.6, Java 17 and the Android SDK.
 
 ```bash
 git clone https://github.com/GalaxyXYZ888/Cashew.git
