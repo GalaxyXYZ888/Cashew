@@ -83,7 +83,7 @@ UPDATE transactions SET
   sub_category_fk = (SELECT sub_category_fk FROM shared WHERE pk = transaction_pk)
 WHERE transaction_pk IN (SELECT pk FROM shared)""";
 
-// To update and migrate the database, check the README
+// To update and migrate the database, check docs/development.md
 
 // Character Limits
 const int NAME_LIMIT = 250;

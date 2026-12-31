@@ -30,7 +30,21 @@ The fork and the original both use schema 47 and up for **different** changes, s
 | 49 | `count_in_totals` removed, because counting became a setting of the cards. The two sides of old transfers are linked and share their category |
 | 50 | Tables `bank_accounts` and `bank_movements` |
 
-To change it, follow the steps for Drift migrations in the main [README](../README.md) and add the schema file to `drift_schemas/`.
+### Changing the database
+
+1. Change the tables in `lib/database/tables.dart` and raise `schemaVersionGlobal` by one.
+2. Generate the database code.
+   ```bash
+   dart run build_runner build
+   ```
+3. Save the new schema, with the new number in place of `51`, and generate the migration steps.
+   ```bash
+   dart run drift_dev schema dump lib/database/tables.dart drift_schemas/drift_schema_v51.json
+   dart run drift_dev schema steps drift_schemas/ lib/database/schema_versions.dart
+   ```
+4. Add the migration to `stepByStep(...)` in `tables.dart`, and a test for it.
+
+Drift's own guide explains [exporting schemas](https://drift.simonbinder.eu/docs/advanced-features/migrations/#exporting-the-schema).
 
 ### Category `"0"`
 
@@ -40,6 +54,16 @@ The original uses category `"0"` for two things: "this is a transfer" and "leave
 - Does it count? → `countsInTotals()`: not a transfer, unless the switch of the card is on
 
 New code should never compare with `"0"` to find out one of these.
+
+## Reading the code
+
+These notes come from the original README and still apply.
+
+- Accounts are called `wallets` in the code, and goals are called `objectives`.
+- A long-term loan is stored as a goal, but the total of that goal isn't used. The first transaction sets the total. For 100 lent out, that is an expense of 100. Payments are the opposite type and count as paid back, so the difference is what remains.
+- Open pages with `pushRoute(context, page)` and check the platform with `getPlatform()`. Both are in `functions.dart`.
+- `packages/` has modified copies of two discontinued packages, `implicitly_animated_reorderable_list` and `sliding_sheet`.
+- The app reads its translations from `assets/translations/generated/`. The script `generate-translations.py` only works on Windows and replaces `translations.csv` with the original's Google Sheet, so it would overwrite any changes made there. Texts added by this fork are only in English and are written directly in the code.
 
 ## Settings that were added
 
