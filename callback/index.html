@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s44owtVPlAOGerT0+jEDtJeW7/3GMZiS3oE+qmXYh0k='; style-src 'sha256-bhiQB6zCd+rhDiji0ncVqzP1Udwsr083fbd/0YaG/lA='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cashew Galaxy</title>
+<style>body{font:17px/1.6 system-ui,sans-serif;max-width:26rem;margin:20vh auto;padding:0 1.5rem;text-align:center;color:#222;background:#fff}a{display:inline-block;margin-top:1rem;padding:.8rem 1.6rem;border-radius:1rem;background:#4a6db5;color:#fff;text-decoration:none}a[hidden]{display:none}@media(prefers-color-scheme:dark){body{color:#eee;background:#17171b}}</style>
+</head>
+<body>
+<h1>Cashew Galaxy</h1>
+<p id="text">This page opens the app again after a bank login. There is nothing to see here.</p>
+<a id="open" hidden>Open Cashew Galaxy</a>
+<script>
+"use strict";
+// Hands the answer of the bank to the app. Nothing is stored or sent anywhere.
+const given = new URLSearchParams(location.search);
+history.replaceState(null, "", location.pathname);
+const answer = new URLSearchParams();
+for (const name of ["code", "state", "error", "error_description"])
+  if (given.has(name)) answer.set(name, given.get(name));
+if (answer.has("state") && (answer.has("code") || answer.has("error"))) {
+  // Names the app, so no other app can receive the code
+  const link = "intent://bank-callback?" + answer +
+    "#Intent;scheme=cashewgalaxy;package=com.galaxyxyz888.cashewgalaxy;end";
+  document.getElementById("text").textContent =
+    "Back to the app to finish. If it doesn't open by itself, tap the button.";
+  const button = document.getElementById("open");
+  button.href = link;
+  button.hidden = false;
+  location.href = link;
+}
+</script>
+</body>
+</html>
